@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AutoLease - Sign Up</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css?v=20261219-hardening-1">
+</head>
+<body class="auth-landing auth-page">
+
+    <div class="hero__bg"></div>
+    <div class="hero__grid"></div>
+
+    <header class="auth-page-topbar container">
+        <a class="auth-page-back" href="auth.html">← Back</a>
+    </header>
+
+    <section class="auth-form-screen">
+        <div class="auth-form-container">
+            <img src="car_logo.png" alt="AutoLease logo" class="form-logo" />
+            <div class="auth-form-header">
+                <h1>Create Your Account</h1>
+                <p>Join AutoLease to securely analyze your leases</p>
+            </div>
+
+            <form class="auth-form" onsubmit="handleSignup(event)" novalidate>
+                <label>Full name
+                    <input id="signupName" type="text" autocomplete="name" maxlength="120" placeholder="Alex Morgan" required />
+                </label>
+                <label>Email address
+                    <input id="signupEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required />
+                </label>
+                <label>Create password
+                    <div class="password-field">
+                        <input
+                            id="signupPassword"
+                            type="password"
+                            autocomplete="new-password"
+                            minlength="12"
+                            maxlength="128"
+                            placeholder="Minimum 12 characters"
+                            oninput="updatePasswordStrength()"
+                            required
+                        />
+                        <button
+                            class="peek-button"
+                            type="button"
+                            aria-label="Show password"
+                            aria-pressed="false"
+                            onclick="togglePasswordVisibility('signupPassword', this)"
+                        >
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <path d="M12 5c-5.5 0-9.7 4.1-11 6.5 1.3 2.4 5.5 6.5 11 6.5s9.7-4.1 11-6.5C21.7 9.1 17.5 5 12 5zm0 10.5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="password-strength" aria-live="polite">
+                        <div class="strength-bar"><div id="passwordStrengthFill" class="strength-fill"></div></div>
+                        <span id="passwordStrengthLabel" class="strength-label">Use 12+ chars with uppercase, lowercase, number, and symbol</span>
+                    </div>
+                </label>
+                <label>Confirm password
+                    <div class="password-field">
+                        <input
+                            id="signupConfirmPassword"
+                            type="password"
+                            autocomplete="new-password"
+                            minlength="12"
+                            maxlength="128"
+                            placeholder="Re-enter your password"
+                            required
+                        />
+                        <button
+                            class="peek-button"
+                            type="button"
+                            aria-label="Show confirm password"
+                            aria-pressed="false"
+                            onclick="togglePasswordVisibility('signupConfirmPassword', this)"
+                        >
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <path d="M12 5c-5.5 0-9.7 4.1-11 6.5 1.3 2.4 5.5 6.5 11 6.5s9.7-4.1 11-6.5C21.7 9.1 17.5 5 12 5zm0 10.5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+                            </svg>
+                        </button>
+                    </div>
+                </label>
+                <label class="terms-checkbox-label">
+                    <input id="signupTerms" type="checkbox" required />
+                    <span>I accept the Terms of Service and Privacy Policy.</span>
+                </label>
+                <div id="signupError" class="form-error" role="alert" aria-live="polite"></div>
+                <button id="signupSubmitBtn" class="btn btn-primary auth-submit" type="submit">Create Account</button>
+            </form>
+
+            <div class="auth-form-footer">
+                <p>Already have an account? <a href="login.html">Log In</a></p>
+            </div>
+        </div>
+    </section>
+
+    <script src="script.js?v=20261219-hardening-1"></script>
+</body>
+</html>

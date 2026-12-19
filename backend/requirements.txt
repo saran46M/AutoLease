@@ -1,0 +1,30 @@
+# AutoLease Backend Dependencies (tested on Python 3.14.3, Windows 11)
+fastapi==0.129.0
+uvicorn==0.40.0
+python-dotenv==1.2.1
+python-multipart==0.0.22
+pydantic==2.12.5
+openai==2.21.0
+
+# Authentication & Password Hashing (Stage 3, Task 6)
+argon2-cffi==25.1.0
+
+# Database & Migrations (Stage 2, Task 4)
+sqlalchemy==2.0.51
+alembic==1.19.0
+psycopg[binary]==3.3.10
+
+# Document extraction & OCR
+pymupdf==2.3
+pypdf==6.7.0
+easyocr==1.7.2
+opencv-python-headless==4.13.0.92
+pillow==12.1.1
+numpy==2.4.2
+
+# Testing
+pytest==9.1.1
+httpx==0.28.1
+
+# Optional (NOT installed by default — large model downloads; enable via ENABLE_DOCLING=true)
+# docling==2.159.1
