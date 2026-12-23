@@ -82,7 +82,7 @@ def _make_pdf(text_pages: list[str]) -> bytes:
 def _sample_pages() -> list[PageExtraction]:
     return [
         PageExtraction(page_number=1, text="Page 1 lessor details", method="pymupdf", char_count=21),
-        PageExtraction(page_number=2, text="Page 2 scanned terms", method="easyocr", char_count=20, ocr_applied=True, ocr_confidence=0.91),
+        PageExtraction(page_number=2, text="Page 2 scanned terms", method="rapidocr", char_count=20, ocr_applied=True, ocr_confidence=0.91),
     ]
 
 
@@ -108,7 +108,7 @@ def test_create_document_extraction_pages_and_risk_report(isolated_db):
             file_type="pdf",
             processing_status="success",
             page_count=2,
-            extraction_method="pymupdf+easyocr",
+            extraction_method="pymupdf+rapidocr",
             extracted_text="Full lease text",
             structured_data={"Monthly Payment": "$450/month", "Allowed Mileage": "12000 miles/year"},
             risk_data={

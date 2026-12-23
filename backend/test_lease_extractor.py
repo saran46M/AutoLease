@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from openai import APITimeoutError, RateLimitError
+from openai import APITimeoutError, AuthenticationError, BadRequestError, RateLimitError
 
 from models.lease_schema import LEGACY_LEASE_FIELDS, LeaseExtractionSchema
 from risk_scorer import LeaseRiskScorer
@@ -284,3 +284,81 @@ def test_source_page_references_and_evidence_attached_only_when_found():
     assert "$450/month" in (schema.monthly_payment.evidence or "")
     assert schema.residual_value.source_page is None
     assert schema.residual_value.evidence is None
+
+
+def test_bad_request_degraded_provider_uses_free_fallback_and_succeeds():
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    resp = httpx.Response(400, request=req)
+    degraded_err = BadRequestError(
+        "Provider returned error",
+        response=resp,
+        body={
+            "message": "Provider returned error",
+            "code": 400,
+            "metadata": {"raw": '{"status":400,"detail":"DEGRADED function cannot be invoked"}'},
+        },
+    )
+    payload = _sample_full_json()
+    client = _mock_client([degraded_err, json.dumps(payload)])
+    result = extract_lease_data(client, "Sample lease contract text")
+
+    assert result.status == "success"
+    assert result.data is not None
+    assert result.data["Monthly Payment"] == "$450/month"
+    assert any("free fallback" in w.lower() for w in result.warnings)
+    # Second call must use a :free fallback model
+    second_call_model = client.chat.completions.create.call_args_list[1].kwargs["model"]
+    assert second_call_model.endswith(":free")
+
+
+def test_bad_request_non_provider_error_returns_safe_message():
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    resp = httpx.Response(400, request=req)
+    err = BadRequestError("Invalid parameter", response=resp, body={"message": "Invalid parameter"})
+    client = _mock_client([err])
+    result = extract_lease_data(client, "Sample lease text")
+
+    assert result.status == "error"
+    assert result.error_type == "bad_request"
+    assert "BadRequestError" not in (result.error_message or "")
+    assert "rejected" in (result.error_message or "").lower()
+
+
+def test_fallback_never_uses_non_free_models(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_FALLBACK_MODELS", "openai/gpt-4o,anthropic/claude-3.5-sonnet")
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    resp = httpx.Response(400, request=req)
+    degraded_err = BadRequestError(
+        "Provider returned error",
+        response=resp,
+        body={"message": "Provider returned error", "metadata": {"raw": "DEGRADED"}},
+    )
+    client = _mock_client([degraded_err])
+    result = extract_lease_data(client, "Sample lease text")
+
+    assert result.status == "error"
+    assert result.error_type == "provider_unavailable"
+    assert client.chat.completions.create.call_count == 1
+
+
+def test_authentication_error_handled_safely():
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    resp = httpx.Response(401, request=req)
+    client = _mock_client([AuthenticationError("Unauthorized", response=resp, body=None)])
+    result = extract_lease_data(client, "Sample lease text")
+
+    assert result.status == "error"
+    assert result.error_type == "auth_error"
+    assert "authentication" in (result.error_message or "").lower()
+
+
+def test_large_and_control_char_text_sanitized_and_bounded():
+    huge_text = "Monthly Payment: $450/month\x00\x07\n" + ("A" * 130_000)
+    client = _mock_client([json.dumps({"Monthly Payment": "$450/month"})])
+    result = extract_lease_data(client, huge_text)
+
+    assert result.status == "success"
+    assert any("truncated" in w.lower() for w in result.warnings)
+    sent_prompt = client.chat.completions.create.call_args.kwargs["messages"][1]["content"]
+    assert "\x00" not in sent_prompt
+    assert len(sent_prompt) < 125_000

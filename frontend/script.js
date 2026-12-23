@@ -18,8 +18,16 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const appState = {
     selectedDocumentId: null,
     selectedDocumentMeta: null,
+    selectedDocumentData: null,
     documents: [],
+    historySearchQuery: "",
+    historyStatusFilter: "all",
+    pendingDeleteDoc: null,
+    deleteInProgress: false,
     uploadInProgress: false,
+    vinInProgress: false,
+    chatInProgress: false,
+    summaryInProgress: false,
     // Incremented whenever the active document changes so stale async responses are ignored.
     activeRequestToken: 0,
 };
@@ -152,6 +160,7 @@ function renderActiveDocumentBar() {
 
     if (!appState.selectedDocumentId) {
         bar.style.display = "none";
+        renderSelectedDocumentCard();
         return;
     }
 
@@ -163,14 +172,36 @@ function renderActiveDocumentBar() {
     idEl.textContent = "ID: " + appState.selectedDocumentId.slice(0, 8) + "...";
     idEl.title = appState.selectedDocumentId;
     bar.style.display = "flex";
+
+    const quickNotice = document.getElementById("dbQuickActionNotice");
+    if (quickNotice) quickNotice.style.display = "none";
+
+    renderSelectedDocumentCard();
+    updateRiskDocContext();
+    updateVinLeaseHint();
+    updateAiAssistantContext();
+    updateSummaryContext();
 }
 
 function resetDocumentPanels() {
+    appState.selectedDocumentData = null;
     // Clear extraction output
     const result = document.getElementById("result");
     const successBanner = document.getElementById("uploadSuccessBanner");
+    const resultsContainer = document.getElementById("daResultsContainer");
+    const metaStrip = document.getElementById("daMetaStrip");
+    const categoryGrid = document.getElementById("daCategoryGrid");
+    const warningsBox = document.getElementById("daWarningsBox");
     if (result) result.textContent = "";
     if (successBanner) successBanner.style.display = "none";
+    if (resultsContainer) resultsContainer.style.display = "none";
+    if (metaStrip) metaStrip.textContent = "";
+    if (categoryGrid) categoryGrid.textContent = "";
+    if (warningsBox) {
+        warningsBox.style.display = "none";
+        warningsBox.textContent = "";
+    }
+    clearUploadError();
 
     // Reset chat panel
     const chatBox = document.getElementById("chatBox");
@@ -206,6 +237,13 @@ function resetDocumentPanels() {
     }
     if (riskGenBtn) riskGenBtn.style.display = appState.selectedDocumentId ? "block" : "none";
     if (riskRegenBtn) riskRegenBtn.style.display = "none";
+    const riskGaugeFill = document.getElementById("riskScoreGaugeFill");
+    if (riskGaugeFill) {
+        riskGaugeFill.style.width = "0%";
+        riskGaugeFill.className = "risk-gauge-fill";
+    }
+    updateRiskDocContext();
+    updateVinLeaseHint();
 
     // Reset summary panel
     const summaryResults = document.getElementById("summary-results");
@@ -227,18 +265,246 @@ function resetDocumentPanels() {
         );
         summaryEmpty.style.display = "flex";
     }
-    if (sumGenBtn) sumGenBtn.style.display = appState.selectedDocumentId ? "block" : "none";
+    if (sumGenBtn) sumGenBtn.style.display = appState.selectedDocumentId ? "inline-flex" : "none";
     if (sumRegenBtn) sumRegenBtn.style.display = "none";
+    const sumCopyBtn = document.getElementById("summary-copy-btn");
+    if (sumCopyBtn) {
+        sumCopyBtn.style.display = "none";
+        sumCopyBtn.textContent = "Copy Summary";
+    }
+    const sumBanner = document.getElementById("summaryStatusBanner");
+    if (sumBanner) {
+        sumBanner.style.display = "none";
+        sumBanner.textContent = "";
+    }
+    const chatErr = document.getElementById("chatValidationError");
+    if (chatErr) {
+        chatErr.style.display = "none";
+        chatErr.textContent = "";
+    }
+    updateAiAssistantContext();
+    updateSummaryContext();
 }
 
-function appendChatMessage(role, text) {
+function updateAiAssistantContext() {
+    const docPill = document.getElementById("chatDocContext");
+    const statusPill = document.getElementById("chatStatusPill");
+    const statusText = document.getElementById("chatStatusText");
+    const noDocBanner = document.getElementById("chatNoDocBanner");
+    const suggestions = document.getElementById("chatSuggestions");
+
+    const hasDoc = Boolean(isValidUuid(appState.selectedDocumentId));
+    const docName = (appState.selectedDocumentMeta && appState.selectedDocumentMeta.filename) || "Selected lease document";
+
+    if (docPill) {
+        docPill.textContent = hasDoc ? "Active Lease: " + docName : "No document selected";
+        docPill.className = hasDoc ? "ai-doc-pill has-doc" : "ai-doc-pill";
+    }
+    if (statusPill && statusText) {
+        statusPill.className = hasDoc ? "ai-status-pill is-ready" : "ai-status-pill";
+        statusText.textContent = hasDoc ? "Document Ready" : "Select a lease";
+    }
+    if (noDocBanner) {
+        noDocBanner.style.display = hasDoc ? "none" : "flex";
+    }
+    if (suggestions) {
+        suggestions.style.display = hasDoc ? "flex" : "none";
+    }
+}
+
+function updateSummaryContext() {
+    const docPill = document.getElementById("summaryDocContext");
+    if (!docPill) return;
+    const hasDoc = Boolean(isValidUuid(appState.selectedDocumentId));
+    const docName = (appState.selectedDocumentMeta && appState.selectedDocumentMeta.filename) || "Selected lease document";
+    docPill.textContent = hasDoc ? "Active Lease: " + docName : "No document selected";
+    docPill.className = hasDoc ? "ai-doc-pill has-doc" : "ai-doc-pill";
+}
+
+function isSafeHttpUrl(rawUrl) {
+    try {
+        const parsed = new URL(String(rawUrl || "").trim());
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch (_err) {
+        return false;
+    }
+}
+
+function renderInlineMarkdown(parent, text) {
+    const tokenRegex = /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\[[^\]]+\]\([^)]+\)|\*[^*\n]+\*|_[^_\n]+_)/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = tokenRegex.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+        }
+
+        const token = match[0];
+        if (token.startsWith("`") && token.endsWith("`")) {
+            const code = document.createElement("code");
+            code.className = "md-code";
+            code.textContent = token.slice(1, -1);
+            parent.appendChild(code);
+        } else if (
+            (token.startsWith("**") && token.endsWith("**")) ||
+            (token.startsWith("__") && token.endsWith("__"))
+        ) {
+            const strong = document.createElement("strong");
+            renderInlineMarkdown(strong, token.slice(2, -2));
+            parent.appendChild(strong);
+        } else if (
+            (token.startsWith("*") && token.endsWith("*")) ||
+            (token.startsWith("_") && token.endsWith("_"))
+        ) {
+            const em = document.createElement("em");
+            renderInlineMarkdown(em, token.slice(1, -1));
+            parent.appendChild(em);
+        } else if (token.startsWith("[")) {
+            const linkMatch = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+            if (linkMatch && isSafeHttpUrl(linkMatch[2])) {
+                const a = document.createElement("a");
+                a.className = "md-link";
+                a.href = linkMatch[2].trim();
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                renderInlineMarkdown(a, linkMatch[1]);
+                parent.appendChild(a);
+            } else {
+                parent.appendChild(document.createTextNode(token));
+            }
+        } else {
+            parent.appendChild(document.createTextNode(token));
+        }
+
+        lastIndex = tokenRegex.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+        parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+}
+
+function renderMarkdownSafe(container, rawText) {
+    container.textContent = "";
+    const normalized = String(rawText ?? "").replace(/\r\n?/g, "\n");
+    const lines = normalized.split("\n");
+
+    let i = 0;
+    while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+            i += 1;
+            continue;
+        }
+
+        // Fenced code block ```...```
+        if (trimmed.startsWith("```")) {
+            const codeLines = [];
+            i += 1;
+            while (i < lines.length && !lines[i].trim().startsWith("```")) {
+                codeLines.push(lines[i]);
+                i += 1;
+            }
+            if (i < lines.length) i += 1;
+            const pre = document.createElement("pre");
+            pre.className = "md-pre";
+            const code = document.createElement("code");
+            code.textContent = codeLines.join("\n");
+            pre.appendChild(code);
+            container.appendChild(pre);
+            continue;
+        }
+
+        // Headings (#, ##, ###, ####)
+        const headingMatch = /^(#{1,4})\s+(.+)$/.exec(trimmed);
+        if (headingMatch) {
+            const level = headingMatch[1].length;
+            const tag = level === 1 ? "h3" : level === 2 ? "h4" : "h5";
+            const h = document.createElement(tag);
+            h.className = level === 1 ? "md-h1" : level === 2 ? "md-h2" : "md-h3";
+            renderInlineMarkdown(h, headingMatch[2].trim());
+            container.appendChild(h);
+            i += 1;
+            continue;
+        }
+
+        // Unordered list (- item, * item, or malformed "* * item")
+        if (/^\s*(?:[-*+]\s+)+.+/.test(line)) {
+            const ul = document.createElement("ul");
+            ul.className = "md-list";
+            while (i < lines.length && /^\s*(?:[-*+]\s+)+.+/.test(lines[i])) {
+                const itemText = lines[i].replace(/^\s*(?:[-*+]\s+)+/, "").trim();
+                const li = document.createElement("li");
+                renderInlineMarkdown(li, itemText);
+                ul.appendChild(li);
+                i += 1;
+            }
+            container.appendChild(ul);
+            continue;
+        }
+
+        // Ordered list (1. item, 2) item)
+        if (/^\s*\d+[.)]\s+.+/.test(line)) {
+            const ol = document.createElement("ol");
+            ol.className = "md-list md-list--ordered";
+            while (i < lines.length && /^\s*\d+[.)]\s+.+/.test(lines[i])) {
+                const itemText = lines[i].replace(/^\s*\d+[.)]\s+/, "").trim();
+                const li = document.createElement("li");
+                renderInlineMarkdown(li, itemText);
+                ol.appendChild(li);
+                i += 1;
+            }
+            container.appendChild(ol);
+            continue;
+        }
+
+        // Paragraph (collect consecutive plain lines until blank/block boundary)
+        const paraLines = [];
+        while (
+            i < lines.length &&
+            lines[i].trim() !== "" &&
+            !lines[i].trim().startsWith("```") &&
+            !/^(#{1,4})\s+/.test(lines[i].trim()) &&
+            !/^\s*(?:[-*+]\s+)+.+/.test(lines[i]) &&
+            !/^\s*\d+[.)]\s+.+/.test(lines[i])
+        ) {
+            paraLines.push(lines[i].trim());
+            i += 1;
+        }
+        const p = document.createElement("p");
+        p.className = "md-p";
+        paraLines.forEach((pLine, idx) => {
+            if (idx > 0) p.appendChild(document.createElement("br"));
+            renderInlineMarkdown(p, pLine);
+        });
+        container.appendChild(p);
+    }
+}
+
+function appendChatMessage(role, text, isError = false) {
     const chatBox = document.getElementById("chatBox");
     if (!chatBox) return null;
+    const isUser = role === "user";
     const msg = document.createElement("div");
-    msg.className = "message " + (role === "user" ? "user-message" : "bot-message");
-    const span = document.createElement("span");
-    span.textContent = String(text ?? "");
-    msg.appendChild(span);
+    msg.className = "message " + (isUser ? "user-message" : "bot-message") + (isError ? " is-error" : "");
+
+    const meta = document.createElement("span");
+    meta.className = "chat-bubble-meta";
+    meta.textContent = isUser ? "You" : "AutoLease AI";
+
+    const body = document.createElement("div");
+    body.className = "chat-bubble-body" + (!isUser && !isError ? " chat-bubble-body--markdown" : "");
+    if (!isUser && !isError) {
+        renderMarkdownSafe(body, text);
+    } else {
+        body.textContent = String(text ?? "");
+    }
+
+    msg.appendChild(meta);
+    msg.appendChild(body);
     chatBox.appendChild(msg);
     chatBox.scrollTop = chatBox.scrollHeight;
     return msg;
@@ -261,6 +527,175 @@ function formatUploadDate(isoString) {
 // Navigation
 // ==========================================================================
 
+const SECTION_META = {
+    dashboard: { title: "Dashboard" },
+    ai: { title: "Analyze Lease" },
+    risk: { title: "Risk Analysis" },
+    chat: { title: "AI Assistant" },
+    summary: { title: "Contract Summary" },
+    vin: { title: "VIN Verification" },
+    history: { title: "Document History" },
+};
+
+function updateHeaderContext(sectionKey) {
+    const meta = SECTION_META[sectionKey] || SECTION_META.dashboard;
+    document.title = `${meta.title} – AutoLease`;
+}
+
+let sidebarCollapseTimer = null;
+
+function setDesktopSidebarExpanded(expanded) {
+    const sidebar = document.getElementById("dashboardSidebar");
+    const isDesktop = window.innerWidth >= 1024;
+    const shouldExpand = Boolean(expanded && isDesktop);
+    document.body.classList.toggle("al-sidebar-expanded", shouldExpand);
+    if (sidebar) {
+        sidebar.setAttribute("aria-expanded", String(shouldExpand));
+    }
+}
+
+function collapseSidebarAfterNavigation() {
+    if (sidebarCollapseTimer) {
+        window.clearTimeout(sidebarCollapseTimer);
+        sidebarCollapseTimer = null;
+    }
+    toggleProfileMenu(false);
+    setDesktopSidebarExpanded(false);
+    toggleMobileSidebar(false);
+}
+
+function isProfileMenuOpen() {
+    const menu = document.getElementById("sidebarProfileMenu");
+    return Boolean(menu && menu.style.display !== "none");
+}
+
+function toggleProfileMenu(forceState) {
+    const trigger = document.getElementById("sidebarUserCard");
+    const menu = document.getElementById("sidebarProfileMenu");
+    if (!trigger || !menu) return;
+
+    const shouldOpen =
+        typeof forceState === "boolean"
+            ? forceState
+            : menu.style.display === "none";
+
+    if (shouldOpen) {
+        const rect = trigger.getBoundingClientRect();
+        const isDesktop = window.innerWidth >= 1024;
+        const isExpanded = document.body.classList.contains("al-sidebar-expanded");
+        const leftPos = !isDesktop || isExpanded
+            ? Math.max(12, Math.round(rect.left))
+            : Math.round(rect.right + 10);
+        const bottomPos = Math.max(12, Math.round(window.innerHeight - rect.top + 8));
+        menu.style.left = `${leftPos}px`;
+        menu.style.bottom = `${bottomPos}px`;
+        menu.style.display = "block";
+    } else {
+        menu.style.display = "none";
+    }
+
+    trigger.setAttribute("aria-expanded", String(shouldOpen));
+}
+
+function initHoverSidebar() {
+    const sidebar = document.getElementById("dashboardSidebar");
+    if (!sidebar) return;
+
+    try {
+        localStorage.removeItem("autolease_sidebar_collapsed");
+    } catch (_err) {
+        // Ignore storage errors in restricted environments.
+    }
+
+    setDesktopSidebarExpanded(false);
+
+    const clearCollapseTimer = () => {
+        if (sidebarCollapseTimer) {
+            window.clearTimeout(sidebarCollapseTimer);
+            sidebarCollapseTimer = null;
+        }
+    };
+
+    const scheduleCollapse = () => {
+        clearCollapseTimer();
+        sidebarCollapseTimer = window.setTimeout(() => {
+            sidebarCollapseTimer = null;
+            if (window.innerWidth < 1024 || isProfileMenuOpen()) return;
+            const pointerInside = sidebar.matches(":hover");
+            const focusInside = sidebar.contains(document.activeElement);
+            if (!pointerInside && !focusInside) {
+                setDesktopSidebarExpanded(false);
+            }
+        }, 180);
+    };
+
+    sidebar.addEventListener("mouseenter", () => {
+        if (window.innerWidth < 1024) return;
+        clearCollapseTimer();
+        setDesktopSidebarExpanded(true);
+    });
+
+    sidebar.addEventListener("mouseleave", () => {
+        if (window.innerWidth < 1024) return;
+        scheduleCollapse();
+    });
+
+    sidebar.addEventListener("focusin", () => {
+        if (window.innerWidth < 1024) return;
+        clearCollapseTimer();
+        setDesktopSidebarExpanded(true);
+    });
+
+    sidebar.addEventListener("focusout", (event) => {
+        if (window.innerWidth < 1024) return;
+        if (!sidebar.contains(event.relatedTarget)) {
+            scheduleCollapse();
+        }
+    });
+}
+
+function initSidebarEntranceAnimation() {
+    const sidebar = document.getElementById("dashboardSidebar");
+    if (!sidebar) return;
+    const prefersReduced =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced || window.innerWidth < 1024) return;
+
+    sidebar.classList.add("is-entering");
+    window.setTimeout(() => {
+        sidebar.classList.remove("is-entering");
+    }, 1150);
+}
+
+window.addEventListener("resize", () => {
+    if (window.innerWidth >= 1024) {
+        document.body.classList.remove("al-drawer-open");
+    } else {
+        setDesktopSidebarExpanded(false);
+    }
+});
+
+function toggleMobileSidebar(forceState) {
+    const sidebar = document.getElementById("dashboardSidebar");
+    const overlay = document.getElementById("dashboardOverlay");
+    const toggleBtn = document.getElementById("mobileSidebarToggle");
+    if (!sidebar || !overlay) return;
+
+    const shouldOpen =
+        typeof forceState === "boolean"
+            ? forceState
+            : !sidebar.classList.contains("is-open");
+
+    sidebar.classList.toggle("is-open", shouldOpen);
+    overlay.classList.toggle("is-visible", shouldOpen);
+    document.body.classList.toggle("al-drawer-open", shouldOpen && window.innerWidth < 1024);
+    if (toggleBtn) {
+        toggleBtn.setAttribute("aria-expanded", String(shouldOpen));
+        toggleBtn.setAttribute("aria-label", shouldOpen ? "Close navigation" : "Open navigation");
+    }
+}
+
 function resetSectionView() {
     const sections = document.querySelectorAll(".page-content");
     for (let i = 0; i < sections.length; i += 1) {
@@ -276,6 +711,10 @@ function goBack() {
     resetSectionView();
     const hero = document.getElementById("introScreen");
     if (hero) hero.style.display = "flex";
+    const dashNav = document.getElementById("nav-dashboard");
+    if (dashNav) dashNav.classList.add("active");
+    updateHeaderContext("dashboard");
+    collapseSidebarAfterNavigation();
 }
 
 function showSection(name) {
@@ -296,47 +735,196 @@ function showSection(name) {
         navItem.classList.add("active");
     }
 
+    updateHeaderContext(name);
+    collapseSidebarAfterNavigation();
+
     if (name === "history") {
         loadDocumentHistory();
     }
 }
 
-// ==========================================================================
-// Document History & Selection
-// ==========================================================================
+function renderSelectedDocumentCard() {
+    const titleEl = document.getElementById("dbSelectedDocTitle");
+    const statusEl = document.getElementById("dbSelectedDocStatus");
+    const descEl = document.getElementById("dbSelectedDocDesc");
+    const primaryBtn = document.getElementById("dbSelectedDocPrimaryBtn");
+    const secondaryBtn = document.getElementById("dbSelectedDocSecondaryBtn");
+    if (!titleEl || !descEl || !primaryBtn || !secondaryBtn) return;
 
-function renderDocumentHistory() {
-    const listEl = document.getElementById("history-list");
-    const emptyEl = document.getElementById("history-empty");
-    if (!listEl || !emptyEl) return;
-
-    listEl.textContent = "";
-
-    if (!appState.documents.length) {
-        listEl.style.display = "none";
-        emptyEl.style.display = "flex";
+    if (!isValidUuid(appState.selectedDocumentId)) {
+        titleEl.textContent = "No document selected";
+        if (statusEl) {
+            statusEl.style.display = "none";
+            statusEl.textContent = "";
+        }
+        descEl.textContent = "Select a saved lease or analyze a new agreement to unlock risk scoring, AI Q&A, and contract summaries.";
+        primaryBtn.textContent = "Analyze Lease";
+        primaryBtn.onclick = () => showSection("ai");
+        secondaryBtn.textContent = "Document History";
+        secondaryBtn.onclick = () => showSection("history");
         return;
     }
 
-    emptyEl.style.display = "none";
+    const meta = appState.selectedDocumentMeta || {};
+    const filename = meta.filename || "Selected lease document";
+    const statusRaw = meta.processing_status || "saved";
+    const pageLabel = meta.page_count === 1 ? "1 page" : `${meta.page_count || 0} pages`;
+    const typeLabel = meta.file_type ? String(meta.file_type).toUpperCase() : "DOCUMENT";
+
+    titleEl.textContent = filename;
+    if (statusEl) {
+        statusEl.textContent = formatDocumentStatusLabel(statusRaw);
+        statusEl.className = "history-status-badge status-" + String(statusRaw).toLowerCase();
+        statusEl.style.display = "inline-flex";
+    }
+    descEl.textContent = `${typeLabel} • ${pageLabel}${meta.upload_date ? " • Uploaded " + formatUploadDate(meta.upload_date) : ""}`;
+    primaryBtn.textContent = "Open Analysis";
+    primaryBtn.onclick = () => showSection("ai");
+    secondaryBtn.textContent = "Switch Document";
+    secondaryBtn.onclick = () => showSection("history");
+}
+
+function openDocumentFeature(sectionName) {
+    const quickNotice = document.getElementById("dbQuickActionNotice");
+    const quickNoticeText = document.getElementById("dbQuickActionNoticeText");
+    if (isValidUuid(appState.selectedDocumentId)) {
+        if (quickNotice) quickNotice.style.display = "none";
+        showSection(sectionName);
+        return;
+    }
+    if (quickNotice && quickNoticeText) {
+        const label = sectionName === "risk" ? "Risk Analysis" : "AI Assistant";
+        quickNoticeText.textContent = `Select a saved document or analyze a new lease first to open ${label}.`;
+        quickNotice.style.display = "flex";
+    }
+}
+
+function renderWorkspaceInsights(docs) {
+    const listEl = document.getElementById("dbWorkspaceInsightsList");
+    if (!listEl) return;
+    listEl.textContent = "";
+
+    const addItem = (label, value) => {
+        const li = document.createElement("li");
+        li.className = "db-insights-item";
+        const lSpan = document.createElement("span");
+        lSpan.className = "db-insights-item__label";
+        lSpan.textContent = label;
+        const vSpan = document.createElement("span");
+        vSpan.className = "db-insights-item__value";
+        vSpan.textContent = value;
+        li.appendChild(lSpan);
+        li.appendChild(vSpan);
+        listEl.appendChild(li);
+    };
+
+    if (!docs.length) {
+        addItem("Workspace Status", "No lease documents uploaded yet");
+        addItem("Next Step", "Upload a PDF or image in Analyze Lease");
+        return;
+    }
+
+    const latest = docs[0];
+    addItem("Latest Upload", `${latest.filename || "Untitled"} (${formatUploadDate(latest.upload_date)})`);
+
+    const latestSuccess = docs.find((d) => String(d.processing_status || "").toLowerCase() === "success");
+    addItem(
+        "Most Recent Completed",
+        latestSuccess ? (latestSuccess.filename || "Completed document") : "No completed analyses yet"
+    );
+
+    const attentionCount = docs.filter((d) => {
+        const s = String(d.processing_status || "").toLowerCase();
+        return s === "partial" || s === "empty" || s === "error" || s === "failed" || s === "pending";
+    }).length;
+    addItem(
+        "Documents Needing Review",
+        attentionCount > 0 ? `${attentionCount} partial or incomplete` : "None"
+    );
+}
+
+function renderDashboardOverview(isLoading, errorMessage) {
+    const totalEl = document.getElementById("statTotalDocs");
+    const completedEl = document.getElementById("statCompletedDocs");
+    const pendingFailedEl = document.getElementById("statPendingFailedDocs");
+    const latestEl = document.getElementById("statLatestUpload");
+
+    const loadingEl = document.getElementById("recentDocsLoading");
+    const errorEl = document.getElementById("recentDocsError");
+    const emptyEl = document.getElementById("recentDocsEmpty");
+    const listEl = document.getElementById("recentDocsList");
+
+    if (!totalEl || !listEl) return;
+
+    if (isLoading) {
+        if (loadingEl) loadingEl.style.display = "flex";
+        if (errorEl) errorEl.style.display = "none";
+        if (emptyEl) emptyEl.style.display = "none";
+        listEl.style.display = "none";
+        return;
+    }
+
+    if (loadingEl) loadingEl.style.display = "none";
+
+    if (errorMessage) {
+        if (errorEl) {
+            errorEl.textContent = errorMessage;
+            errorEl.style.display = "flex";
+        }
+        if (emptyEl) emptyEl.style.display = "none";
+        listEl.style.display = "none";
+        totalEl.textContent = "—";
+        if (completedEl) completedEl.textContent = "—";
+        if (pendingFailedEl) pendingFailedEl.textContent = "—";
+        if (latestEl) latestEl.textContent = "—";
+        renderSelectedDocumentCard();
+        return;
+    }
+
+    if (errorEl) errorEl.style.display = "none";
+
+    const docs = appState.documents || [];
+    const completedCount = docs.filter((d) => {
+        const s = String(d.processing_status || "").toLowerCase();
+        return s === "success" || s === "processed";
+    }).length;
+    const pendingFailedCount = docs.filter((d) => {
+        const s = String(d.processing_status || "").toLowerCase();
+        return s === "partial" || s === "empty" || s === "error" || s === "failed" || s === "pending";
+    }).length;
+
+    totalEl.textContent = String(docs.length);
+    if (completedEl) completedEl.textContent = String(completedCount);
+    if (pendingFailedEl) pendingFailedEl.textContent = String(pendingFailedCount);
+    if (latestEl) {
+        latestEl.textContent = docs.length ? formatUploadDate(docs[0].upload_date) : "No uploads yet";
+    }
+
+    renderSelectedDocumentCard();
+    renderWorkspaceInsights(docs);
+
+    listEl.textContent = "";
+    if (!docs.length) {
+        if (emptyEl) emptyEl.style.display = "flex";
+        listEl.style.display = "none";
+        return;
+    }
+
+    if (emptyEl) emptyEl.style.display = "none";
     listEl.style.display = "flex";
 
-    appState.documents.forEach((doc) => {
-        const isSelected = doc.id === appState.selectedDocumentId;
-
+    docs.slice(0, 5).forEach((doc) => {
         const row = document.createElement("div");
-        row.className = "history-item" + (isSelected ? " selected" : "");
-        row.setAttribute("role", "button");
-        row.setAttribute("tabindex", "0");
+        row.className = "db-recent-row";
 
-        const details = document.createElement("div");
-        details.className = "history-item-details";
+        const main = document.createElement("div");
+        main.className = "db-recent-row__main";
 
         const titleRow = document.createElement("div");
-        titleRow.className = "history-item-title-row";
+        titleRow.className = "db-recent-row__title";
 
         const nameEl = document.createElement("span");
-        nameEl.className = "history-item-name";
+        nameEl.className = "db-recent-row__name";
         nameEl.textContent = doc.filename || "Untitled document";
         titleRow.appendChild(nameEl);
 
@@ -346,41 +934,471 @@ function renderDocumentHistory() {
         badge.textContent = statusText;
         titleRow.appendChild(badge);
 
-        const metaRow = document.createElement("div");
-        metaRow.className = "history-item-meta";
-        const pageLabel = doc.page_count === 1 ? "1 page" : `${doc.page_count || 0} pages`;
-        metaRow.textContent = `${formatUploadDate(doc.upload_date)} • ${doc.file_type || "doc"} • ${pageLabel}`;
+        const meta = document.createElement("div");
+        meta.className = "db-recent-row__meta";
+        const pages = doc.page_count === 1 ? "1 page" : `${doc.page_count || 0} pages`;
+        meta.textContent = `${formatUploadDate(doc.upload_date)} • ${doc.file_type || "doc"} • ${pages}`;
 
-        details.appendChild(titleRow);
-        details.appendChild(metaRow);
+        main.appendChild(titleRow);
+        main.appendChild(meta);
 
-        const actionBtn = document.createElement("button");
-        actionBtn.type = "button";
-        actionBtn.className = isSelected ? "btn btn-outline history-select-btn" : "btn btn-primary history-select-btn";
-        actionBtn.textContent = isSelected ? "Selected" : "Select";
-        actionBtn.addEventListener("click", (event) => {
-            event.stopPropagation();
-            selectDocument(doc.id, true);
-        });
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "al-btn al-btn--outline";
+        openBtn.textContent = doc.id === appState.selectedDocumentId ? "Selected" : "Open";
+        openBtn.addEventListener("click", () => selectDocument(doc.id, true));
 
-        row.addEventListener("click", () => selectDocument(doc.id, true));
-        row.addEventListener("keydown", (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                selectDocument(doc.id, true);
-            }
-        });
-
-        row.appendChild(details);
-        row.appendChild(actionBtn);
+        row.appendChild(main);
+        row.appendChild(openBtn);
         listEl.appendChild(row);
     });
+}
+
+// ==========================================================================
+// Document History & Selection
+// ==========================================================================
+
+function formatDocumentStatusLabel(status) {
+    const norm = String(status || "saved").toLowerCase();
+    if (norm === "success") return "Completed";
+    if (norm === "partial") return "Partial";
+    if (norm === "empty") return "Empty";
+    if (norm === "error" || norm === "failed") return "Failed";
+    return status || "Saved";
+}
+
+function matchesHistoryStatusFilter(doc, filter) {
+    if (!filter || filter === "all") return true;
+    const norm = String(doc.processing_status || "").toLowerCase();
+    if (filter === "success") return norm === "success";
+    if (filter === "partial") return norm === "partial";
+    if (filter === "failed") return norm === "empty" || norm === "error" || norm === "failed";
+    return true;
+}
+
+function getFilteredHistoryDocuments() {
+    const q = String(appState.historySearchQuery || "").trim().toLowerCase();
+    const filter = appState.historyStatusFilter || "all";
+    return appState.documents.filter((doc) => {
+        if (!matchesHistoryStatusFilter(doc, filter)) return false;
+        if (!q) return true;
+        const name = String(doc.filename || "Untitled document").toLowerCase();
+        return name.includes(q);
+    });
+}
+
+function updateHistoryOverviewStats() {
+    const totalEl = document.getElementById("dhStatTotal");
+    const completedEl = document.getElementById("dhStatCompleted");
+    const pdfEl = document.getElementById("dhStatPdf");
+    const imgEl = document.getElementById("dhStatImages");
+    const docs = appState.documents || [];
+
+    if (totalEl) totalEl.textContent = String(docs.length);
+    if (completedEl) {
+        completedEl.textContent = String(
+            docs.filter((d) => String(d.processing_status || "").toLowerCase() === "success").length
+        );
+    }
+    if (pdfEl) {
+        pdfEl.textContent = String(
+            docs.filter((d) => String(d.file_type || "").toLowerCase() === "pdf").length
+        );
+    }
+    if (imgEl) {
+        imgEl.textContent = String(
+            docs.filter((d) => String(d.file_type || "").toLowerCase() === "image").length
+        );
+    }
+}
+
+function setHistoryFilter(filterValue) {
+    appState.historyStatusFilter = filterValue || "all";
+    document.querySelectorAll("[data-history-filter]").forEach((btn) => {
+        const isActive = btn.getAttribute("data-history-filter") === appState.historyStatusFilter;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+    renderDocumentHistory();
+}
+
+function clearHistoryFilters() {
+    appState.historySearchQuery = "";
+    const searchInput = document.getElementById("historySearchInput");
+    const clearBtn = document.getElementById("historySearchClearBtn");
+    if (searchInput) searchInput.value = "";
+    if (clearBtn) clearBtn.style.display = "none";
+    setHistoryFilter("all");
+}
+
+function createHistoryActionButton(label, variantClass, onClick) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "al-btn al-btn--sm " + variantClass;
+    btn.textContent = label;
+    btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        onClick();
+    });
+    return btn;
+}
+
+function createHistoryDeleteButton(doc) {
+    const filename = doc.filename || "Untitled document";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "al-btn al-btn--ghost al-btn--sm al-btn--icon dh-delete-btn";
+    btn.title = "Delete document";
+    btn.setAttribute("aria-label", "Delete " + filename);
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "al-icon al-icon--sm");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    [
+        "M3 6h18",
+        "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6",
+        "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+        "M10 11v6",
+        "M14 11v6",
+    ].forEach((d) => {
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("d", d);
+        svg.appendChild(path);
+    });
+    btn.appendChild(svg);
+
+    btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openDeleteModal(doc);
+    });
+    return btn;
+}
+
+function showHistoryStatusBanner(message, isError = false) {
+    const banner = document.getElementById("historyStatusBanner");
+    if (!banner) return;
+    if (!message) {
+        banner.style.display = "none";
+        banner.textContent = "";
+        return;
+    }
+    banner.textContent = message;
+    banner.className = "dh-status-banner" + (isError ? " is-error" : "");
+    banner.style.display = "flex";
+}
+
+function openDeleteModal(doc) {
+    if (!doc || !isValidUuid(doc.id) || appState.deleteInProgress) return;
+    appState.pendingDeleteDoc = doc;
+
+    const modal = document.getElementById("deleteDocModal");
+    const nameEl = document.getElementById("deleteModalFilename");
+    const errEl = document.getElementById("deleteModalError");
+    const confirmBtn = document.getElementById("deleteModalConfirmBtn");
+    const cancelBtn = document.getElementById("deleteModalCancelBtn");
+
+    if (nameEl) nameEl.textContent = doc.filename || "Untitled document";
+    if (errEl) {
+        errEl.style.display = "none";
+        errEl.textContent = "";
+    }
+    if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Delete Document";
+    }
+    if (cancelBtn) cancelBtn.disabled = false;
+    document.body.classList.add("dh-modal-open");
+    if (modal) modal.style.display = "flex";
+    if (cancelBtn) cancelBtn.focus();
+}
+
+function closeDeleteModal(force = false) {
+    if (appState.deleteInProgress && !force) return;
+    appState.pendingDeleteDoc = null;
+    document.body.classList.remove("dh-modal-open");
+    const modal = document.getElementById("deleteDocModal");
+    const errEl = document.getElementById("deleteModalError");
+    if (errEl) {
+        errEl.style.display = "none";
+        errEl.textContent = "";
+    }
+    if (modal) modal.style.display = "none";
+}
+
+async function confirmDeleteDocument() {
+    if (appState.deleteInProgress) return;
+    const doc = appState.pendingDeleteDoc;
+    if (!doc || !isValidUuid(doc.id)) {
+        closeDeleteModal(true);
+        return;
+    }
+
+    const confirmBtn = document.getElementById("deleteModalConfirmBtn");
+    const cancelBtn = document.getElementById("deleteModalCancelBtn");
+    const errEl = document.getElementById("deleteModalError");
+
+    appState.deleteInProgress = true;
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Deleting...";
+    }
+    if (cancelBtn) cancelBtn.disabled = true;
+    if (errEl) {
+        errEl.style.display = "none";
+        errEl.textContent = "";
+    }
+
+    try {
+        const { response, data } = await fetchJson(
+            buildApiUrl("/documents/" + encodeURIComponent(doc.id)),
+            { method: "DELETE" }
+        );
+
+        if (!response.ok || !data || data.status !== "success") {
+            const msg = (data && (data.message || data.detail)) || "Unable to delete this document right now.";
+            if (errEl) {
+                errEl.textContent = msg;
+                errEl.style.display = "block";
+            }
+            return;
+        }
+
+        const deletedId = doc.id;
+        appState.documents = (appState.documents || []).filter((item) => item.id !== deletedId);
+
+        if (appState.selectedDocumentId === deletedId) {
+            appState.activeRequestToken += 1;
+            clearSelectedDocumentId();
+            appState.selectedDocumentMeta = null;
+            resetDocumentPanels();
+            renderActiveDocumentBar();
+        }
+
+        closeDeleteModal(true);
+        renderDocumentHistory();
+        renderDashboardOverview(false, null);
+        showHistoryStatusBanner("Document deleted successfully.");
+    } catch (_error) {
+        if (errEl) {
+            errEl.textContent = "Network error while deleting document. Please try again.";
+            errEl.style.display = "block";
+        }
+    } finally {
+        appState.deleteInProgress = false;
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = "Delete Document";
+        }
+        if (cancelBtn) cancelBtn.disabled = false;
+    }
+}
+
+function renderDocumentHistory() {
+    const listEl = document.getElementById("history-list");
+    const emptyEl = document.getElementById("history-empty");
+    const noResultsEl = document.getElementById("history-no-results");
+    if (!listEl || !emptyEl) return;
+
+    updateHistoryOverviewStats();
+    listEl.textContent = "";
+
+    if (!appState.documents.length) {
+        listEl.style.display = "none";
+        if (noResultsEl) noResultsEl.style.display = "none";
+        emptyEl.style.display = "flex";
+        return;
+    }
+
+    emptyEl.style.display = "none";
+    const filteredDocs = getFilteredHistoryDocuments();
+
+    if (!filteredDocs.length) {
+        listEl.style.display = "none";
+        if (noResultsEl) noResultsEl.style.display = "flex";
+        return;
+    }
+
+    if (noResultsEl) noResultsEl.style.display = "none";
+    listEl.style.display = "block";
+
+    // Desktop semantic table
+    const tableWrap = document.createElement("div");
+    tableWrap.className = "dh-table-wrap";
+
+    const table = document.createElement("table");
+    table.className = "dh-table";
+
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    ["Document", "Type", "Uploaded", "Status", "Actions"].forEach((colLabel) => {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = colLabel;
+        headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+
+    // Mobile card container
+    const mobileList = document.createElement("div");
+    mobileList.className = "dh-mobile-list";
+
+    filteredDocs.forEach((doc) => {
+        const isSelected = doc.id === appState.selectedDocumentId;
+        const filename = doc.filename || "Untitled document";
+        const statusRaw = doc.processing_status || "saved";
+        const statusSlug = String(statusRaw).toLowerCase();
+        const statusLabel = formatDocumentStatusLabel(statusRaw);
+        const pageLabel = doc.page_count === 1 ? "1 page" : `${doc.page_count || 0} pages`;
+        const typeLabel = `${String(doc.file_type || "document").toUpperCase()} • ${pageLabel}`;
+        const dateLabel = formatUploadDate(doc.upload_date);
+
+        // Table row
+        const tr = document.createElement("tr");
+        if (isSelected) tr.className = "is-selected";
+
+        const tdDoc = document.createElement("td");
+        const docCell = document.createElement("div");
+        docCell.className = "dh-doc-cell";
+        const nameRow = document.createElement("div");
+        nameRow.className = "dh-doc-name-row";
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "dh-doc-name";
+        nameSpan.textContent = filename;
+        nameRow.appendChild(nameSpan);
+        if (isSelected) {
+            const activeTag = document.createElement("span");
+            activeTag.className = "dh-active-tag";
+            activeTag.textContent = "Active";
+            nameRow.appendChild(activeTag);
+        }
+        docCell.appendChild(nameRow);
+        tdDoc.appendChild(docCell);
+
+        const tdType = document.createElement("td");
+        tdType.className = "dh-type-cell";
+        tdType.textContent = typeLabel;
+
+        const tdDate = document.createElement("td");
+        tdDate.className = "dh-date-cell";
+        tdDate.textContent = dateLabel;
+
+        const tdStatus = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "history-status-badge status-" + statusSlug;
+        badge.textContent = statusLabel;
+        tdStatus.appendChild(badge);
+
+        const tdActions = document.createElement("td");
+        const actionsGroup = document.createElement("div");
+        actionsGroup.className = "dh-actions-group";
+        actionsGroup.appendChild(
+            createHistoryActionButton(isSelected ? "Open" : "Select", isSelected ? "al-btn--primary" : "al-btn--outline", () =>
+                selectDocument(doc.id, "ai")
+            )
+        );
+        actionsGroup.appendChild(
+            createHistoryActionButton("Risk", "al-btn--ghost", () => selectDocument(doc.id, "risk"))
+        );
+        actionsGroup.appendChild(
+            createHistoryActionButton("AI Chat", "al-btn--ghost", () => selectDocument(doc.id, "chat"))
+        );
+        actionsGroup.appendChild(
+            createHistoryActionButton("Summary", "al-btn--ghost", () => selectDocument(doc.id, "summary"))
+        );
+        actionsGroup.appendChild(createHistoryDeleteButton(doc));
+        tdActions.appendChild(actionsGroup);
+
+        tr.appendChild(tdDoc);
+        tr.appendChild(tdType);
+        tr.appendChild(tdDate);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdActions);
+        tbody.appendChild(tr);
+
+        // Mobile card
+        const card = document.createElement("div");
+        card.className = "dh-mobile-card" + (isSelected ? " is-selected" : "");
+
+        const cardTop = document.createElement("div");
+        cardTop.className = "dh-mobile-card__top";
+        const cardNameRow = document.createElement("div");
+        cardNameRow.className = "dh-doc-name-row";
+        const cardName = document.createElement("span");
+        cardName.className = "dh-doc-name";
+        cardName.textContent = filename;
+        cardNameRow.appendChild(cardName);
+        if (isSelected) {
+            const cardActive = document.createElement("span");
+            cardActive.className = "dh-active-tag";
+            cardActive.textContent = "Active";
+            cardNameRow.appendChild(cardActive);
+        }
+        const cardBadge = document.createElement("span");
+        cardBadge.className = "history-status-badge status-" + statusSlug;
+        cardBadge.textContent = statusLabel;
+        cardTop.appendChild(cardNameRow);
+        cardTop.appendChild(cardBadge);
+
+        const cardMeta = document.createElement("div");
+        cardMeta.className = "dh-mobile-card__meta";
+        cardMeta.textContent = `${dateLabel} • ${typeLabel}`;
+
+        const cardActions = document.createElement("div");
+        cardActions.className = "dh-actions-group";
+        cardActions.appendChild(
+            createHistoryActionButton(isSelected ? "Open" : "Select", isSelected ? "al-btn--primary" : "al-btn--outline", () =>
+                selectDocument(doc.id, "ai")
+            )
+        );
+        cardActions.appendChild(
+            createHistoryActionButton("Risk", "al-btn--ghost", () => selectDocument(doc.id, "risk"))
+        );
+        cardActions.appendChild(
+            createHistoryActionButton("AI Chat", "al-btn--ghost", () => selectDocument(doc.id, "chat"))
+        );
+        cardActions.appendChild(
+            createHistoryActionButton("Summary", "al-btn--ghost", () => selectDocument(doc.id, "summary"))
+        );
+        cardActions.appendChild(createHistoryDeleteButton(doc));
+
+        card.appendChild(cardTop);
+        card.appendChild(cardMeta);
+        card.appendChild(cardActions);
+        mobileList.appendChild(card);
+    });
+
+    table.appendChild(tbody);
+    tableWrap.appendChild(table);
+    listEl.appendChild(tableWrap);
+    listEl.appendChild(mobileList);
+}
+
+function showHistoryError(message) {
+    const errorEl = document.getElementById("history-error");
+    if (!errorEl) return;
+    errorEl.textContent = "";
+    const msgSpan = document.createElement("span");
+    msgSpan.textContent = message;
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "al-btn al-btn--outline al-btn--sm";
+    retryBtn.textContent = "Retry";
+    retryBtn.addEventListener("click", () => loadDocumentHistory());
+    errorEl.appendChild(msgSpan);
+    errorEl.appendChild(retryBtn);
+    errorEl.style.display = "flex";
 }
 
 async function loadDocumentHistory() {
     const loadingEl = document.getElementById("history-loading");
     const errorEl = document.getElementById("history-error");
     const emptyEl = document.getElementById("history-empty");
+    const noResultsEl = document.getElementById("history-no-results");
     const listEl = document.getElementById("history-list");
 
     if (!loadingEl || !errorEl || !emptyEl || !listEl) return;
@@ -389,24 +1407,29 @@ async function loadDocumentHistory() {
     errorEl.style.display = "none";
     errorEl.textContent = "";
     emptyEl.style.display = "none";
+    if (noResultsEl) noResultsEl.style.display = "none";
     listEl.style.display = "none";
+    renderDashboardOverview(true, null);
 
     try {
         const { response, data } = await fetchJson(buildApiUrl("/documents/"));
         loadingEl.style.display = "none";
 
         if (!response.ok || !data || data.status !== "success") {
-            errorEl.textContent = (data && data.message) || "Unable to load document history.";
-            errorEl.style.display = "block";
+            const errMsg = (data && data.message) || "Unable to load document history.";
+            showHistoryError(errMsg);
+            renderDashboardOverview(false, errMsg);
             return;
         }
 
         appState.documents = Array.isArray(data.documents) ? data.documents : [];
         renderDocumentHistory();
+        renderDashboardOverview(false, null);
     } catch (_error) {
         loadingEl.style.display = "none";
-        errorEl.textContent = "Backend is unavailable. Make sure the AutoLease server is running.";
-        errorEl.style.display = "block";
+        const netMsg = "Unable to connect to the AutoLease server while loading document history.";
+        showHistoryError(netMsg);
+        renderDashboardOverview(false, netMsg);
     }
 }
 
@@ -460,6 +1483,8 @@ async function selectDocument(documentId, navigateToAnalysis = false) {
         if (requestToken !== appState.activeRequestToken) return;
 
         if (extRes.response.ok && extRes.data && extRes.data.status === "success" && extRes.data.extraction) {
+            appState.selectedDocumentData = extRes.data.extraction.structured_data || null;
+            updateVinLeaseHint();
             if (resultEl) {
                 resultEl.textContent = formatOutput({
                     status: "success",
@@ -467,6 +1492,20 @@ async function selectDocument(documentId, navigateToAnalysis = false) {
                     data: extRes.data.extraction.structured_data,
                 });
             }
+            const docMeta = metaRes.data.document || {};
+            renderExtractionResults(
+                extRes.data.extraction.structured_data,
+                extRes.data.extraction.structured_fields,
+                extRes.data.extraction.warnings,
+                {
+                    filename: docMeta.filename,
+                    file_type: docMeta.file_type,
+                    page_count: docMeta.page_count,
+                    extraction_method: docMeta.extraction_method,
+                }
+            );
+            const successBanner = document.getElementById("uploadSuccessBanner");
+            if (successBanner) successBanner.style.display = "flex";
         }
 
         // 3. Load saved risk report if available (404 = not generated yet, NOT an error)
@@ -505,7 +1544,9 @@ async function selectDocument(documentId, navigateToAnalysis = false) {
             if (riskRegenBtn) riskRegenBtn.style.display = "block";
         }
 
-        if (navigateToAnalysis) {
+        if (typeof navigateToAnalysis === "string" && navigateToAnalysis) {
+            showSection(navigateToAnalysis);
+        } else if (navigateToAnalysis) {
             showSection("ai");
         }
     } catch (_error) {
@@ -524,11 +1565,107 @@ function isValidVin(vin) {
     return /^[A-HJ-NPR-Z0-9]{17}$/.test(vin);
 }
 
+function updateRiskDocContext() {
+    const el = document.getElementById("riskDocContext");
+    if (!el) return;
+    if (!appState.selectedDocumentId) {
+        el.textContent = "No lease document selected";
+        el.className = "risk-doc-context";
+        return;
+    }
+    const name = (appState.selectedDocumentMeta && appState.selectedDocumentMeta.filename) || "Selected lease document";
+    el.textContent = "Active Lease: " + name;
+    el.className = "risk-doc-context has-doc";
+}
+
+function getExtractedLeaseVin() {
+    const raw = appState.selectedDocumentData && appState.selectedDocumentData["Vehicle VIN"];
+    if (!raw || typeof raw !== "string") return "";
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.toLowerCase() === "not found" || trimmed.toLowerCase() === "n/a") {
+        return "";
+    }
+    return trimmed;
+}
+
+function updateVinLeaseHint() {
+    const hintEl = document.getElementById("vinLeaseHint");
+    const valEl = document.getElementById("vinLeaseExtractedValue");
+    if (!hintEl || !valEl) return;
+    const leaseVin = getExtractedLeaseVin();
+    if (!leaseVin) {
+        hintEl.style.display = "none";
+        valEl.textContent = "";
+        return;
+    }
+    valEl.textContent = leaseVin;
+    hintEl.style.display = "flex";
+}
+
+function updateVinCharCount() {
+    const vinInput = document.getElementById("vinInput");
+    const countEl = document.getElementById("vinCharCount");
+    const clearBtn = document.getElementById("vinClearBtn");
+    if (!vinInput || !countEl) return;
+    const raw = String(vinInput.value || "");
+    const trimmedLen = raw.trim().length;
+    countEl.textContent = trimmedLen + " / 17 characters";
+    if (trimmedLen === 17 && isValidVin(raw.trim().toUpperCase())) {
+        countEl.className = "vin-char-count is-valid";
+    } else if (trimmedLen > 17) {
+        countEl.className = "vin-char-count is-invalid";
+    } else {
+        countEl.className = "vin-char-count";
+    }
+    if (clearBtn) {
+        clearBtn.style.display = raw.length > 0 ? "inline-flex" : "none";
+    }
+}
+
+function clearVinInput() {
+    const vinInput = document.getElementById("vinInput");
+    const vinError = document.getElementById("vin-error");
+    const vinResults = document.getElementById("vin-results");
+    const vinBanner = document.getElementById("vinResultBanner");
+    const vinComparison = document.getElementById("vinLeaseComparison");
+    if (vinInput) {
+        vinInput.value = "";
+        vinInput.focus();
+    }
+    if (vinError) {
+        vinError.style.display = "none";
+        vinError.textContent = "";
+    }
+    if (vinResults) vinResults.style.display = "none";
+    if (vinBanner) {
+        vinBanner.style.display = "none";
+        vinBanner.textContent = "";
+    }
+    if (vinComparison) {
+        vinComparison.style.display = "none";
+        vinComparison.textContent = "";
+    }
+    updateVinCharCount();
+}
+
+function useExtractedVin() {
+    const vinInput = document.getElementById("vinInput");
+    const leaseVin = getExtractedLeaseVin();
+    if (!vinInput || !leaseVin) return;
+    vinInput.value = leaseVin;
+    updateVinCharCount();
+    verifyVin();
+}
+
 async function verifyVin() {
     const vinInput = document.getElementById("vinInput");
+    const vinVerifyBtn = document.getElementById("vinVerifyBtn");
     const vinLoading = document.getElementById("vin-loading");
     const vinError = document.getElementById("vin-error");
     const vinResults = document.getElementById("vin-results");
+    const vinBanner = document.getElementById("vinResultBanner");
+    const vinComparison = document.getElementById("vinLeaseComparison");
+    const vinVerifiedValue = document.getElementById("vinVerifiedValue");
     const vinMake = document.getElementById("vin-make");
     const vinModel = document.getElementById("vin-model");
     const vinYear = document.getElementById("vin-year");
@@ -537,57 +1674,475 @@ async function verifyVin() {
     if (!vinInput || !vinLoading || !vinError || !vinResults || !vinMake || !vinModel || !vinYear || !vinStatus) {
         return;
     }
+    if (appState.vinInProgress) return;
 
-    const vin = String(vinInput.value || "").trim().toUpperCase();
-    vinInput.value = vin;
+    const rawTrimmed = String(vinInput.value || "").trim();
 
     vinError.style.display = "none";
     vinError.textContent = "";
     vinResults.style.display = "none";
+    if (vinBanner) {
+        vinBanner.style.display = "none";
+        vinBanner.textContent = "";
+    }
+    if (vinComparison) {
+        vinComparison.style.display = "none";
+        vinComparison.textContent = "";
+    }
 
-    if (!isValidVin(vin)) {
-        vinError.textContent = "Invalid VIN. VIN must be 17 characters and must not contain I, O, or Q.";
+    if (!rawTrimmed) {
+        vinError.textContent = "Please enter a 17-character VIN before verifying.";
+        vinError.style.display = "block";
+        return;
+    }
+    if (rawTrimmed.length !== 17) {
+        vinError.textContent = "VIN must be exactly 17 characters (currently " + rawTrimmed.length + ").";
+        vinError.style.display = "block";
+        return;
+    }
+    const normalizedVin = rawTrimmed.toUpperCase();
+    if (!isValidVin(normalizedVin)) {
+        vinError.textContent = "VIN contains invalid characters. Use 17 letters or digits excluding I, O, and Q.";
         vinError.style.display = "block";
         return;
     }
 
+    appState.vinInProgress = true;
+    if (vinVerifyBtn) {
+        vinVerifyBtn.disabled = true;
+        vinVerifyBtn.textContent = "Verifying...";
+    }
     vinLoading.style.display = "flex";
 
     try {
         const { response, data } = await fetchJson(
-            buildApiUrl("/verify-vin/" + encodeURIComponent(vin)),
+            buildApiUrl("/verify-vin/" + encodeURIComponent(normalizedVin)),
             { method: "GET" }
         );
 
         vinLoading.style.display = "none";
 
         if (!response.ok || (data && data.status === "error")) {
-            vinError.textContent = (data && data.message) || "Error fetching VIN data";
+            vinError.textContent = (data && data.message) || "Unable to verify VIN with NHTSA.";
             vinError.style.display = "block";
             return;
         }
 
         if (!data || data.status !== "Verified" || !data.vin_data) {
-            vinError.textContent = "VIN not found";
+            vinError.textContent = "No vehicle record found for this VIN.";
             vinError.style.display = "block";
             return;
         }
 
-        vinMake.textContent = data.vin_data.make || "N/A";
-        vinModel.textContent = data.vin_data.model || "N/A";
-        vinYear.textContent = data.vin_data.model_year || "N/A";
-        vinStatus.textContent = data.status || "N/A";
-        vinResults.style.display = "grid";
+        const make = data.vin_data.make || "N/A";
+        const model = data.vin_data.model || "N/A";
+        const modelYear = data.vin_data.model_year || "N/A";
+
+        if (vinVerifiedValue) vinVerifiedValue.textContent = data.vin || normalizedVin;
+        vinMake.textContent = make;
+        vinModel.textContent = model;
+        vinYear.textContent = modelYear;
+        vinStatus.textContent = data.status || "Verified";
+        vinResults.style.display = "block";
+
+        if (vinBanner) {
+            const hasPartial = make === "N/A" || model === "N/A" || modelYear === "N/A";
+            vinBanner.className = "vin-result-banner " + (hasPartial ? "is-partial" : "is-verified");
+            vinBanner.textContent = hasPartial
+                ? "VIN decoded with partial NHTSA details. Some fields were unavailable in the NHTSA registry."
+                : "VIN verified against the NHTSA vehicle registry.";
+            vinBanner.style.display = "flex";
+        }
+
+        if (vinComparison) {
+            const leaseVin = getExtractedLeaseVin();
+            if (leaseVin) {
+                const matches = leaseVin.toUpperCase() === normalizedVin;
+                vinComparison.className = "vin-lease-comparison " + (matches ? "is-match" : "is-mismatch");
+                vinComparison.textContent = matches
+                    ? "Matches the Vehicle VIN extracted from your active lease document (" + leaseVin + ")."
+                    : "Differs from the Vehicle VIN in your active lease document (" + leaseVin + ").";
+                vinComparison.style.display = "flex";
+            }
+        }
     } catch (_error) {
         vinLoading.style.display = "none";
-        vinError.textContent = "Error fetching VIN data";
+        vinError.textContent = "Network error while contacting the VIN verification service.";
         vinError.style.display = "block";
+    } finally {
+        appState.vinInProgress = false;
+        if (vinVerifyBtn) {
+            vinVerifyBtn.disabled = false;
+            vinVerifyBtn.textContent = "Verify VIN";
+        }
     }
 }
 
 // ==========================================================================
-// File Upload & Extraction
+// File Upload, Validation, Drag-and-Drop & Categorized Extraction Results
 // ==========================================================================
+
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // Matches backend DEFAULT_MAX_UPLOAD_MB = 15
+const ALLOWED_UPLOAD_EXTENSIONS = new Set([
+    ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif",
+]);
+const ALLOWED_UPLOAD_MIME_TYPES = new Set([
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+    "image/bmp",
+    "image/tiff",
+]);
+
+let selectedUploadFile = null;
+
+function formatFileSize(bytes) {
+    if (typeof bytes !== "number" || Number.isNaN(bytes) || bytes < 0) return "0 B";
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+
+function getFileExtension(filename) {
+    const name = String(filename || "").trim();
+    const idx = name.lastIndexOf(".");
+    return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+}
+
+function validateSelectedFile(file) {
+    if (!file) {
+        return { isValid: false, message: "Please select a PDF or image file first." };
+    }
+    if (file.size === 0) {
+        return { isValid: false, message: "The selected file is empty (0 bytes). Choose a valid lease document." };
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+        return {
+            isValid: false,
+            message: `File size (${formatFileSize(file.size)}) exceeds the 15 MB maximum limit.`,
+        };
+    }
+
+    const ext = getFileExtension(file.name);
+    const mime = String(file.type || "").toLowerCase();
+    const extValid = ext && ALLOWED_UPLOAD_EXTENSIONS.has(ext);
+    const mimeValid = mime && ALLOWED_UPLOAD_MIME_TYPES.has(mime);
+
+    if (!extValid && !mimeValid) {
+        return {
+            isValid: false,
+            message: "Unsupported file format. Upload a PDF or image (PNG, JPG, WebP, BMP, TIFF).",
+        };
+    }
+    if (mime && !mimeValid && mime !== "application/octet-stream") {
+        return {
+            isValid: false,
+            message: "Unsupported file MIME type. Upload a PDF or image (PNG, JPG, WebP, BMP, TIFF).",
+        };
+    }
+    return { isValid: true };
+}
+
+function setUploadError(message) {
+    const errorEl = document.getElementById("daUploadError");
+    if (!errorEl) return;
+    if (!message) {
+        errorEl.style.display = "none";
+        errorEl.textContent = "";
+        return;
+    }
+    errorEl.textContent = message;
+    errorEl.style.display = "flex";
+}
+
+function clearUploadError() {
+    setUploadError("");
+}
+
+function setSelectedUploadFile(file) {
+    clearUploadError();
+    const validation = validateSelectedFile(file);
+    const fileInput = document.getElementById("fileInput");
+    const chip = document.getElementById("daFileChip");
+    const nameEl = document.getElementById("daSelectedFileName");
+    const metaEl = document.getElementById("daSelectedFileMeta");
+
+    if (!validation.isValid) {
+        selectedUploadFile = null;
+        if (fileInput) fileInput.value = "";
+        if (chip) chip.style.display = "none";
+        setUploadError(validation.message);
+        return false;
+    }
+
+    selectedUploadFile = file;
+    const uploadBtn = document.getElementById("daUploadBtn");
+    if (uploadBtn) uploadBtn.textContent = "Analyze Lease";
+    if (nameEl) nameEl.textContent = file.name;
+    if (metaEl) {
+        const extLabel = (getFileExtension(file.name).replace(".", "") || "file").toUpperCase();
+        metaEl.textContent = `${extLabel} • ${formatFileSize(file.size)}`;
+    }
+    if (chip) chip.style.display = "flex";
+    return true;
+}
+
+function clearSelectedUploadFile() {
+    selectedUploadFile = null;
+    const fileInput = document.getElementById("fileInput");
+    const chip = document.getElementById("daFileChip");
+    if (fileInput) fileInput.value = "";
+    if (chip) chip.style.display = "none";
+    clearUploadError();
+}
+
+function resetUploadSelection() {
+    clearSelectedUploadFile();
+    const resultsContainer = document.getElementById("daResultsContainer");
+    const successBanner = document.getElementById("uploadSuccessBanner");
+    if (resultsContainer) resultsContainer.style.display = "none";
+    if (successBanner) successBanner.style.display = "none";
+    const dropzone = document.getElementById("daDropzone");
+    if (dropzone) dropzone.focus();
+}
+
+const EXTRACTION_CATEGORIES = [
+    {
+        title: "Vehicle Information",
+        fields: [
+            { label: "Vehicle Make", dataKey: "Vehicle Brand", schemaKey: "vehicle_brand" },
+            { label: "Vehicle Model", dataKey: "Vehicle Model", schemaKey: "vehicle_model" },
+            { label: "Model Year", dataKey: "Vehicle Year", schemaKey: "vehicle_year" },
+            { label: "Vehicle VIN", dataKey: "Vehicle VIN", schemaKey: "vehicle_vin" },
+        ],
+    },
+    {
+        title: "Lease & Parties",
+        fields: [
+            { label: "Agreement Number", dataKey: "Agreement Number", schemaKey: "agreement_number" },
+            { label: "Date of Agreement", dataKey: "Date of Agreement", schemaKey: "date_of_agreement" },
+            { label: "Lease Duration", dataKey: "Tenure", schemaKey: "tenure" },
+            { label: "Allowed Mileage", dataKey: "Allowed Mileage", schemaKey: "allowed_mileage" },
+            { label: "Lessor Name", dataKey: "Lessor Name", schemaKey: "lessor_name" },
+            { label: "Lessor Contact", dataKey: "Lessor Contact", schemaKey: "lessor_contact" },
+            { label: "Lessee Name", dataKey: "Lessee Name", schemaKey: "lessee_name" },
+            { label: "Lessee Contact", dataKey: "Lessee Contact", schemaKey: "lessee_contact" },
+        ],
+    },
+    {
+        title: "Financial Information",
+        fields: [
+            { label: "Monthly Payment", dataKey: "Monthly Payment", schemaKey: "monthly_payment" },
+            { label: "Down Payment", dataKey: "Down Payment", schemaKey: "down_payment" },
+            { label: "Lease Amount", dataKey: "Lease Amount", schemaKey: "lease_amount" },
+            { label: "Interest Rate", dataKey: "Interest Rate", schemaKey: "interest_rate" },
+            { label: "Residual Value", dataKey: "Residual Value", schemaKey: "residual_value" },
+            { label: "Acquisition Fee", dataKey: "Acquisition Fee", schemaKey: "acquisition_fee" },
+            { label: "Disposition Fee", dataKey: "Disposition Fee", schemaKey: "disposition_fee" },
+            { label: "Excess Mileage Fee", dataKey: "Excess Mileage Fee", schemaKey: "excess_mileage_fee" },
+            { label: "Early Termination Fee", dataKey: "Early Termination Fee", schemaKey: "early_termination_fee" },
+        ],
+    },
+    {
+        title: "Additional Terms",
+        fields: [
+            { label: "Insurance Requirement", dataKey: "Insurance Requirement", schemaKey: "insurance_requirement" },
+            { label: "Maintenance Responsibility", dataKey: "Maintenance Responsibility", schemaKey: "maintenance_responsibility" },
+            { label: "Signatures", dataKey: "Signatures", schemaKey: "signatures" },
+            { label: "Notes", dataKey: "Notes", schemaKey: "notes" },
+        ],
+    },
+];
+
+function renderExtractionResults(flatData, structuredFields, warnings, extractionMeta) {
+    const container = document.getElementById("daResultsContainer");
+    const metaStrip = document.getElementById("daMetaStrip");
+    const warningsBox = document.getElementById("daWarningsBox");
+    const categoryGrid = document.getElementById("daCategoryGrid");
+    if (!container || !metaStrip || !categoryGrid) return;
+
+    const dataObj = flatData && typeof flatData === "object" ? flatData : {};
+    const fieldsObj = structuredFields && typeof structuredFields === "object" ? structuredFields : null;
+
+    // 1. Metadata strip (only fields genuinely returned)
+    metaStrip.textContent = "";
+    if (extractionMeta && typeof extractionMeta === "object") {
+        const metaItems = [
+            { label: "Document", value: extractionMeta.filename },
+            { label: "Format", value: extractionMeta.file_type ? String(extractionMeta.file_type).toUpperCase() : null },
+            { label: "Pages", value: extractionMeta.page_count != null ? String(extractionMeta.page_count) : null },
+            { label: "Extraction Method", value: extractionMeta.extraction_method },
+        ];
+        metaItems.forEach((item) => {
+            if (!item.value) return;
+            const box = document.createElement("div");
+            box.className = "da-meta-item";
+            const lbl = document.createElement("span");
+            lbl.className = "da-meta-item__label";
+            lbl.textContent = item.label;
+            const val = document.createElement("span");
+            val.className = "da-meta-item__value";
+            val.textContent = item.value;
+            box.appendChild(lbl);
+            box.appendChild(val);
+            metaStrip.appendChild(box);
+        });
+    }
+
+    // 2. Warnings banner (only when real warnings exist)
+    if (warningsBox) {
+        const warnList = Array.isArray(warnings) ? warnings.filter((w) => String(w || "").trim()) : [];
+        if (warnList.length > 0) {
+            warningsBox.textContent = "Warnings: " + warnList.join(" • ");
+            warningsBox.style.display = "flex";
+        } else {
+            warningsBox.style.display = "none";
+            warningsBox.textContent = "";
+        }
+    }
+
+    // 3. Categorized field cards
+    categoryGrid.textContent = "";
+    EXTRACTION_CATEGORIES.forEach((cat) => {
+        const card = document.createElement("section");
+        card.className = "da-category-card";
+
+        const hdr = document.createElement("div");
+        hdr.className = "da-category-card__header";
+        hdr.textContent = cat.title;
+        card.appendChild(hdr);
+
+        const list = document.createElement("div");
+        list.className = "da-field-list";
+
+        cat.fields.forEach((f) => {
+            const schemaField = fieldsObj && fieldsObj[f.schemaKey] ? fieldsObj[f.schemaKey] : null;
+            const rawFlatVal = Object.prototype.hasOwnProperty.call(dataObj, f.dataKey) ? dataObj[f.dataKey] : null;
+
+            const row = document.createElement("div");
+            row.className = "da-field-row";
+
+            const left = document.createElement("div");
+            left.className = "da-field-row__left";
+
+            const lbl = document.createElement("span");
+            lbl.className = "da-field-row__label";
+            lbl.textContent = f.label;
+
+            const valEl = document.createElement("span");
+            const isExplicitZero = rawFlatVal === 0 || rawFlatVal === "0";
+            const hasFlatValue = rawFlatVal !== null && rawFlatVal !== undefined && String(rawFlatVal).trim() !== "";
+            const status = schemaField ? schemaField.status : (hasFlatValue || isExplicitZero ? "valid" : "missing");
+
+            if (status === "missing" || (!hasFlatValue && !isExplicitZero)) {
+                valEl.className = "da-field-row__value is-missing";
+                valEl.textContent = "Not available";
+            } else {
+                valEl.className = "da-field-row__value";
+                valEl.textContent = String(rawFlatVal);
+            }
+
+            left.appendChild(lbl);
+            left.appendChild(valEl);
+            row.appendChild(left);
+
+            const badges = document.createElement("div");
+            badges.className = "da-field-row__badges";
+
+            if (schemaField && typeof schemaField.source_page === "number") {
+                const pagePill = document.createElement("span");
+                pagePill.className = "da-page-badge";
+                pagePill.textContent = `Page ${schemaField.source_page}`;
+                badges.appendChild(pagePill);
+            }
+
+            const statusBadge = document.createElement("span");
+            if (status === "valid") {
+                statusBadge.className = "da-status-badge da-status-badge--valid";
+                statusBadge.textContent = "Extracted";
+            } else if (status === "invalid" || status === "ambiguous") {
+                statusBadge.className = "da-status-badge da-status-badge--review";
+                statusBadge.textContent = "Needs review";
+            } else {
+                statusBadge.className = "da-status-badge da-status-badge--missing";
+                statusBadge.textContent = "Not available";
+            }
+            badges.appendChild(statusBadge);
+            row.appendChild(badges);
+            list.appendChild(row);
+        });
+
+        card.appendChild(list);
+        categoryGrid.appendChild(card);
+    });
+
+    container.style.display = "flex";
+}
+
+function initDocumentUploadControls() {
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("daDropzone");
+    const browseBtn = document.getElementById("daBrowseBtn");
+    const replaceBtn = document.getElementById("daReplaceFileBtn");
+    const removeBtn = document.getElementById("daRemoveFileBtn");
+    if (!fileInput || !dropzone) return;
+
+    const openPicker = (event) => {
+        if (event) event.stopPropagation();
+        if (appState.uploadInProgress) return;
+        fileInput.click();
+    };
+
+    if (browseBtn) browseBtn.addEventListener("click", openPicker);
+    if (replaceBtn) replaceBtn.addEventListener("click", openPicker);
+    if (removeBtn) removeBtn.addEventListener("click", () => clearSelectedUploadFile());
+
+    dropzone.addEventListener("click", (event) => {
+        if (event.target === browseBtn) return;
+        openPicker(event);
+    });
+
+    dropzone.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openPicker(event);
+        }
+    });
+
+    fileInput.addEventListener("change", () => {
+        if (fileInput.files && fileInput.files.length > 0) {
+            setSelectedUploadFile(fileInput.files[0]);
+        }
+    });
+
+    ["dragenter", "dragover"].forEach((evtName) => {
+        dropzone.addEventListener(evtName, (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!appState.uploadInProgress) {
+                dropzone.classList.add("is-dragover");
+            }
+        });
+    });
+
+    ["dragleave", "drop"].forEach((evtName) => {
+        dropzone.addEventListener(evtName, (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            dropzone.classList.remove("is-dragover");
+        });
+    });
+
+    dropzone.addEventListener("drop", (event) => {
+        if (appState.uploadInProgress) return;
+        const files = event.dataTransfer && event.dataTransfer.files;
+        if (files && files.length > 0) {
+            setSelectedUploadFile(files[0]);
+        }
+    });
+}
 
 async function uploadFile() {
     if (appState.uploadInProgress) {
@@ -595,32 +2150,21 @@ async function uploadFile() {
     }
 
     const fileInput = document.getElementById("fileInput");
+    const file = selectedUploadFile || (fileInput && fileInput.files && fileInput.files[0]) || null;
+    const validation = validateSelectedFile(file);
+    if (!validation.isValid) {
+        setUploadError(validation.message);
+        return;
+    }
+
     const result = document.getElementById("result");
     const loading = document.getElementById("loading");
     const successBanner = document.getElementById("uploadSuccessBanner");
+    const resultsContainer = document.getElementById("daResultsContainer");
     const uploadBtn = document.querySelector(".upload-action");
-
-    if (!fileInput || !fileInput.files.length) {
-        alert("Please select a PDF or image file.");
-        return;
-    }
-
-    const file = fileInput.files[0];
-    const allowedTypes = new Set([
-        "application/pdf",
-        "image/png",
-        "image/jpeg",
-        "image/jpg",
-        "image/webp",
-        "image/bmp",
-        "image/tiff",
-    ]);
-
-    if (file.type && !allowedTypes.has(file.type)) {
-        alert("Unsupported file type. Upload a PDF or an image (PNG/JPG/WebP/BMP/TIFF).");
-        fileInput.value = "";
-        return;
-    }
+    const dropzone = document.getElementById("daDropzone");
+    const replaceBtn = document.getElementById("daReplaceFileBtn");
+    const removeBtn = document.getElementById("daRemoveFileBtn");
 
     const formData = new FormData();
     formData.append("file", file);
@@ -628,10 +2172,20 @@ async function uploadFile() {
     appState.uploadInProgress = true;
     const uploadToken = ++appState.activeRequestToken;
 
-    if (uploadBtn) uploadBtn.disabled = true;
+    clearUploadError();
+    if (uploadBtn) {
+        uploadBtn.disabled = true;
+        uploadBtn.classList.add("is-loading");
+        uploadBtn.textContent = "Analyzing...";
+    }
+    if (replaceBtn) replaceBtn.disabled = true;
+    if (removeBtn) removeBtn.disabled = true;
+    if (dropzone) dropzone.classList.add("is-disabled");
     if (loading) loading.style.display = "flex";
     if (result) result.textContent = "";
     if (successBanner) successBanner.style.display = "none";
+    if (resultsContainer) resultsContainer.style.display = "none";
+    let extractionFailed = false;
 
     try {
         const { response, data } = await fetchJson(buildApiUrl("/extract-lease/"), {
@@ -642,10 +2196,15 @@ async function uploadFile() {
         if (loading) loading.style.display = "none";
 
         if (!response.ok || !data || data.status !== "success") {
+            extractionFailed = true;
             if (successBanner) successBanner.style.display = "none";
-            const errMsg =
+            let errMsg =
                 (data && (data.message || data.detail || data.error)) ||
-                "Failed to extract lease document.";
+                "Unable to extract lease information. Please try again.";
+            if (/badrequesterror|traceback|exception/i.test(String(errMsg))) {
+                errMsg = "The AI extraction request was rejected or temporarily unavailable. Please retry.";
+            }
+            setUploadError(errMsg);
             if (result) result.textContent = "Error: " + errMsg;
             return;
         }
@@ -668,18 +2227,35 @@ async function uploadFile() {
         };
 
         resetDocumentPanels();
+        appState.selectedDocumentData = data.data || null;
         renderActiveDocumentBar();
 
         if (result) result.textContent = formatOutput(data);
+        renderExtractionResults(
+            data.data,
+            data.structured_fields,
+            data.warnings,
+            data.extraction
+        );
         if (successBanner) successBanner.style.display = "flex";
 
         loadDocumentHistory();
-    } catch (error) {
+    } catch (_error) {
+        extractionFailed = true;
         if (loading) loading.style.display = "none";
-        if (result) result.textContent = "Error: " + (error.message || "Network error during upload.");
+        const netMsg = "Network error while uploading lease document. Please check your connection and retry.";
+        setUploadError(netMsg);
+        if (result) result.textContent = "Error: " + netMsg;
     } finally {
         appState.uploadInProgress = false;
-        if (uploadBtn) uploadBtn.disabled = false;
+        if (uploadBtn) {
+            uploadBtn.disabled = false;
+            uploadBtn.classList.remove("is-loading");
+            uploadBtn.textContent = extractionFailed ? "Retry Extraction" : "Analyze Lease";
+        }
+        if (replaceBtn) replaceBtn.disabled = false;
+        if (removeBtn) removeBtn.disabled = false;
+        if (dropzone) dropzone.classList.remove("is-disabled");
     }
 }
 
@@ -688,12 +2264,41 @@ async function uploadFile() {
 // ==========================================================================
 
 function displayCurrentUser(user) {
-    const label = document.getElementById("currentUserLabel");
-    if (!label) return;
-    if (user && (user.name || user.email)) {
-        label.textContent = user.name ? `${user.name} (${user.email})` : user.email;
-    } else {
-        label.textContent = "";
+    const sbName = document.getElementById("sidebarUserName");
+    const sbEmail = document.getElementById("sidebarUserEmail");
+    const sbAvatar = document.getElementById("sidebarAvatarInitials");
+    const sbUserCard = document.getElementById("sidebarUserCard");
+    const greeting = document.getElementById("welcomeGreeting");
+
+    if (!user || (!user.name && !user.email)) {
+        if (sbName) sbName.textContent = "Authenticated User";
+        if (sbEmail) sbEmail.textContent = "";
+        if (sbAvatar) sbAvatar.textContent = "AL";
+        if (sbUserCard) sbUserCard.setAttribute("data-tooltip", "Authenticated User");
+        if (greeting) greeting.textContent = "Welcome back";
+        return;
+    }
+
+    const displayName = user.name || user.email;
+    const initials = String(displayName)
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0] ? part[0].toUpperCase() : "")
+        .join("") || "AL";
+
+    if (sbName) sbName.textContent = displayName;
+    if (sbEmail) sbEmail.textContent = user.email || "";
+    if (sbAvatar) sbAvatar.textContent = initials;
+    if (sbUserCard) {
+        const labelText = user.email && user.email !== displayName
+            ? `${displayName} (${user.email})`
+            : displayName;
+        sbUserCard.setAttribute("aria-label", `Account: ${labelText}`);
+    }
+    if (greeting) {
+        const firstName = user.name ? String(user.name).trim().split(/\s+/)[0] : "";
+        greeting.textContent = firstName ? `Welcome back, ${firstName}` : "Welcome back";
     }
 }
 
@@ -752,6 +2357,7 @@ async function handleLogin(event) {
     const originalLabel = submitBtn ? submitBtn.textContent : "";
     if (submitBtn) {
         submitBtn.disabled = true;
+        submitBtn.classList.add("is-loading");
         submitBtn.textContent = "Signing in...";
     }
     try {
@@ -776,6 +2382,7 @@ async function handleLogin(event) {
         authSubmitInProgress = false;
         if (submitBtn) {
             submitBtn.disabled = false;
+            submitBtn.classList.remove("is-loading");
             submitBtn.textContent = originalLabel || "Log In";
         }
     }
@@ -828,6 +2435,7 @@ async function handleSignup(event) {
     const originalLabel = submitBtn ? submitBtn.textContent : "";
     if (submitBtn) {
         submitBtn.disabled = true;
+        submitBtn.classList.add("is-loading");
         submitBtn.textContent = "Creating account...";
     }
     try {
@@ -854,6 +2462,7 @@ async function handleSignup(event) {
         authSubmitInProgress = false;
         if (submitBtn) {
             submitBtn.disabled = false;
+            submitBtn.classList.remove("is-loading");
             submitBtn.textContent = originalLabel || "Create Account";
         }
     }
@@ -925,6 +2534,7 @@ function togglePasswordVisibility(inputId, buttonEl) {
     const willShow = input.type === "password";
     input.type = willShow ? "text" : "password";
     if (buttonEl) {
+        buttonEl.classList.toggle("is-visible", willShow);
         buttonEl.setAttribute("aria-pressed", String(willShow));
         buttonEl.setAttribute("aria-label", willShow ? "Hide password" : "Show password");
     }
@@ -1030,19 +2640,46 @@ function formatOutput(data) {
 // ==========================================================================
 
 function handleChatKeyPress(event) {
-    if (event && event.key === "Enter") {
+    if (event && event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
         sendChat();
     }
 }
 
+function useSuggestedQuestion(questionText) {
+    const chatInput = document.getElementById("chatInput");
+    const chatValidationError = document.getElementById("chatValidationError");
+    if (!chatInput) return;
+    chatInput.value = String(questionText || "");
+    if (chatValidationError) {
+        chatValidationError.style.display = "none";
+        chatValidationError.textContent = "";
+    }
+    chatInput.focus();
+}
+
 async function sendChat() {
     const chatInput = document.getElementById("chatInput");
+    const chatSendBtn = document.getElementById("chatSendBtn");
     const chatBox = document.getElementById("chatBox");
+    const chatValidationError = document.getElementById("chatValidationError");
     if (!chatInput || !chatBox) return;
+    if (appState.chatInProgress) return;
 
     const question = chatInput.value.trim();
-    if (!question) return;
+    if (chatValidationError) {
+        chatValidationError.style.display = "none";
+        chatValidationError.textContent = "";
+    }
+
+    if (!question) {
+        if (chatValidationError) {
+            chatValidationError.textContent = "Please enter a question about your lease agreement.";
+            chatValidationError.style.display = "block";
+        }
+        chatInput.focus();
+        return;
+    }
 
     if (!isValidUuid(appState.selectedDocumentId)) {
         appendChatMessage("bot", "Please upload or select a lease document first before asking questions.");
@@ -1055,13 +2692,21 @@ async function sendChat() {
     appendChatMessage("user", question);
     chatInput.value = "";
 
+    appState.chatInProgress = true;
+    chatInput.disabled = true;
+    if (chatSendBtn) {
+        chatSendBtn.disabled = true;
+        chatSendBtn.textContent = "Sending...";
+    }
+
     const loadingMsg = document.createElement("div");
     loadingMsg.className = "message bot-message loading";
-    const spinnerSpan = document.createElement("span");
     const spinner = document.createElement("div");
     spinner.className = "chat-spinner";
-    spinnerSpan.appendChild(spinner);
-    loadingMsg.appendChild(spinnerSpan);
+    const loadingText = document.createElement("span");
+    loadingText.textContent = "Reviewing your lease document...";
+    loadingMsg.appendChild(spinner);
+    loadingMsg.appendChild(loadingText);
     chatBox.appendChild(loadingMsg);
     chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -1079,15 +2724,27 @@ async function sendChat() {
         if (requestToken !== appState.activeRequestToken) return;
 
         if (!response.ok || !data || data.status === "error") {
-            appendChatMessage("bot", (data && data.message) || "Error answering question.");
+            appendChatMessage(
+                "bot",
+                (data && (data.message || data.detail)) || "Unable to answer that question right now. Please try again.",
+                true
+            );
             return;
         }
 
         appendChatMessage("bot", data.answer || data.message || "No answer returned.");
-    } catch (error) {
+    } catch (_error) {
         loadingMsg.remove();
         if (requestToken !== appState.activeRequestToken) return;
-        appendChatMessage("bot", "Error: " + (error.message || "Backend unavailable."));
+        appendChatMessage("bot", "Network error while contacting the AI assistant. Please try again.", true);
+    } finally {
+        appState.chatInProgress = false;
+        chatInput.disabled = false;
+        if (chatSendBtn) {
+            chatSendBtn.disabled = false;
+            chatSendBtn.textContent = "Send";
+        }
+        chatInput.focus();
     }
 }
 
@@ -1178,10 +2835,18 @@ function displayRiskScore(data) {
     const scoreNumber = document.getElementById("risk-score-number");
     const scoreLabel = document.getElementById("risk-score-label");
     const scoreNotes = document.getElementById("risk-score-notes");
+    const gaugeFill = document.getElementById("riskScoreGaugeFill");
+    const clampedScore = Math.max(0, Math.min(100, Number(riskScore) || 0));
+    const levelSlug = String(riskLevel).toLowerCase();
 
-    if (badge) badge.className = "risk-badge " + String(riskLevel).toLowerCase();
+    if (badge) badge.className = "risk-badge " + levelSlug;
     if (scoreNumber) scoreNumber.textContent = riskScore;
     if (scoreLabel) scoreLabel.textContent = riskLevel + " Risk";
+    if (gaugeFill) {
+        gaugeFill.style.width = clampedScore + "%";
+        gaugeFill.className = "risk-gauge-fill " + levelSlug;
+    }
+    updateRiskDocContext();
 
     if (scoreNotes) {
         scoreNotes.textContent = "";
@@ -1260,8 +2925,12 @@ async function generateSummary() {
     const summaryResults = document.getElementById("summary-results");
     const summaryEmpty = document.getElementById("summary-empty");
     const summaryLoading = document.getElementById("summary-loading");
+    const summaryBanner = document.getElementById("summaryStatusBanner");
     const generateBtn = document.getElementById("summary-generate-btn");
     const regenerateBtn = document.getElementById("summary-regenerate-btn");
+    const copyBtn = document.getElementById("summary-copy-btn");
+
+    if (appState.summaryInProgress) return;
 
     if (!isValidUuid(appState.selectedDocumentId)) {
         setEmptyStateMessage(
@@ -1271,14 +2940,25 @@ async function generateSummary() {
         );
         if (summaryEmpty) summaryEmpty.style.display = "flex";
         if (summaryResults) summaryResults.style.display = "none";
+        if (copyBtn) copyBtn.style.display = "none";
+        if (summaryBanner) summaryBanner.style.display = "none";
         return;
     }
 
     const requestToken = appState.activeRequestToken;
     const docId = appState.selectedDocumentId;
 
+    appState.summaryInProgress = true;
     if (summaryEmpty) summaryEmpty.style.display = "none";
     if (summaryResults) summaryResults.style.display = "none";
+    if (summaryBanner) {
+        summaryBanner.style.display = "none";
+        summaryBanner.textContent = "";
+    }
+    if (copyBtn) {
+        copyBtn.style.display = "none";
+        copyBtn.textContent = "Copy Summary";
+    }
     if (summaryLoading) summaryLoading.style.display = "flex";
     if (generateBtn) generateBtn.disabled = true;
     if (regenerateBtn) regenerateBtn.disabled = true;
@@ -1298,29 +2978,36 @@ async function generateSummary() {
         if (!response.ok || !data || data.status === "error") {
             setEmptyStateMessage(
                 summaryEmpty,
-                (data && data.message) || "Unable to generate summary for this document.",
+                (data && (data.message || data.detail)) || "Unable to generate summary for this document.",
                 true
             );
             if (summaryEmpty) summaryEmpty.style.display = "flex";
             if (generateBtn) generateBtn.style.display = "none";
             if (regenerateBtn) regenerateBtn.style.display = "none";
+            if (copyBtn) copyBtn.style.display = "none";
             return;
         }
 
         displaySummary(data);
         if (summaryResults) summaryResults.style.display = "block";
+        if (summaryBanner) {
+            summaryBanner.textContent = "Contract summary generated for the selected lease.";
+            summaryBanner.style.display = "flex";
+        }
         if (generateBtn) generateBtn.style.display = "none";
-        if (regenerateBtn) regenerateBtn.style.display = "block";
-    } catch (error) {
+        if (regenerateBtn) regenerateBtn.style.display = "inline-flex";
+        if (copyBtn) copyBtn.style.display = "inline-flex";
+    } catch (_error) {
         if (requestToken !== appState.activeRequestToken) return;
         if (summaryLoading) summaryLoading.style.display = "none";
         setEmptyStateMessage(
             summaryEmpty,
-            "Error: " + (error.message || "Backend unavailable."),
+            "Network error while generating contract summary. Please try again.",
             false
         );
         if (summaryEmpty) summaryEmpty.style.display = "flex";
     } finally {
+        appState.summaryInProgress = false;
         if (generateBtn) generateBtn.disabled = false;
         if (regenerateBtn) regenerateBtn.disabled = false;
     }
@@ -1331,6 +3018,7 @@ function displaySummary(data) {
     if (!summaryText || !data || !data.summary) return;
 
     summaryText.textContent = "";
+    const attentionPattern = /(termination|overage|penalt|fee|mileage|restriction|charge)/i;
     const lines = String(data.summary).split("\n");
     lines.forEach((line) => {
         const trimmed = line.trim();
@@ -1339,8 +3027,9 @@ function displaySummary(data) {
         if (trimmed === "") {
             div.className = "summary-paragraph-break";
         } else if (trimmed.includes("**")) {
-            div.className = "summary-section-heading";
-            div.textContent = trimmed.replace(/\*\*/g, "").trim();
+            const headingText = trimmed.replace(/\*\*/g, "").trim();
+            div.className = "summary-section-heading" + (attentionPattern.test(headingText) ? " is-attention" : "");
+            div.textContent = headingText;
         } else if (trimmed.startsWith("-")) {
             div.className = "summary-bullet";
             div.textContent = trimmed.replace(/^\-\s*/, "").trim();
@@ -1353,23 +3042,89 @@ function displaySummary(data) {
     });
 }
 
+async function copySummary() {
+    const summaryText = document.getElementById("summary-text");
+    const copyBtn = document.getElementById("summary-copy-btn");
+    if (!summaryText || !copyBtn) return;
+
+    const textToCopy = String(summaryText.innerText || summaryText.textContent || "").trim();
+    if (!textToCopy) return;
+
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(textToCopy);
+        } else {
+            const temp = document.createElement("textarea");
+            temp.value = textToCopy;
+            temp.setAttribute("readonly", "");
+            temp.style.position = "absolute";
+            temp.style.left = "-9999px";
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand("copy");
+            document.body.removeChild(temp);
+        }
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => {
+            if (copyBtn) copyBtn.textContent = "Copy Summary";
+        }, 2000);
+    } catch (_err) {
+        copyBtn.textContent = "Copy failed";
+        setTimeout(() => {
+            if (copyBtn) copyBtn.textContent = "Copy Summary";
+        }, 2000);
+    }
+}
+
 // ==========================================================================
 // Exports for inline HTML event handlers & Initialization
 // ==========================================================================
 
 window.goBack = goBack;
 window.showSection = showSection;
+window.openDocumentFeature = openDocumentFeature;
 window.verifyVin = verifyVin;
+window.clearVinInput = clearVinInput;
+window.useExtractedVin = useExtractedVin;
+window.updateVinCharCount = updateVinCharCount;
 window.uploadFile = uploadFile;
 window.sendChat = sendChat;
 window.handleChatKeyPress = handleChatKeyPress;
+window.useSuggestedQuestion = useSuggestedQuestion;
 window.generateRiskScore = generateRiskScore;
 window.toggleRiskBreakdown = toggleRiskBreakdown;
 window.generateSummary = generateSummary;
+window.copySummary = copySummary;
 window.loadDocumentHistory = loadDocumentHistory;
+window.setHistoryFilter = setHistoryFilter;
+window.clearHistoryFilters = clearHistoryFilters;
+window.openDeleteModal = openDeleteModal;
+window.closeDeleteModal = closeDeleteModal;
+window.confirmDeleteDocument = confirmDeleteDocument;
 window.selectDocument = selectDocument;
 window.togglePasswordVisibility = togglePasswordVisibility;
 window.updatePasswordStrength = updatePasswordStrength;
+window.toggleMobileSidebar = toggleMobileSidebar;
+window.toggleProfileMenu = toggleProfileMenu;
+window.resetUploadSelection = resetUploadSelection;
+
+document.addEventListener("click", (event) => {
+    const menu = document.getElementById("sidebarProfileMenu");
+    const trigger = document.getElementById("sidebarUserCard");
+    if (!menu || menu.style.display === "none") return;
+    if (menu.contains(event.target) || (trigger && trigger.contains(event.target))) {
+        return;
+    }
+    toggleProfileMenu(false);
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        closeDeleteModal();
+        toggleProfileMenu(false);
+        toggleMobileSidebar(false);
+    }
+});
 
 document.addEventListener("DOMContentLoaded", async () => {
     const isDashboard = Boolean(document.getElementById("section-history"));
@@ -1400,6 +3155,34 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (!isDashboard) {
         return;
+    }
+
+    initHoverSidebar();
+    initSidebarEntranceAnimation();
+    initDocumentUploadControls();
+
+    const historySearchInput = document.getElementById("historySearchInput");
+    const historySearchClearBtn = document.getElementById("historySearchClearBtn");
+    if (historySearchInput) {
+        historySearchInput.addEventListener("input", () => {
+            appState.historySearchQuery = historySearchInput.value || "";
+            if (historySearchClearBtn) {
+                historySearchClearBtn.style.display = appState.historySearchQuery ? "inline-flex" : "none";
+            }
+            renderDocumentHistory();
+        });
+    }
+
+    const vinInput = document.getElementById("vinInput");
+    if (vinInput) {
+        vinInput.addEventListener("input", updateVinCharCount);
+        vinInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                verifyVin();
+            }
+        });
+        updateVinCharCount();
     }
 
     // Dashboard requires an active authenticated session.

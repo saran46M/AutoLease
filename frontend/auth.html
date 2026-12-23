@@ -3,159 +3,539 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AutoLease – Smart Lease Insights | AI Contract Analysis</title>
-    <meta name="description" content="Upload your car lease contract and let AI reveal hidden fees, risks, and key financial details instantly." />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css" />
+    <title>AutoLease – Understand Your Car Lease Before You Commit</title>
+    <meta name="description" content="Analyze car lease agreements, uncover hidden costs, evaluate financial risks, and verify vehicle details with AI." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/design-system.css?v=20261222-p42" />
+    <link rel="stylesheet" href="css/components.css?v=20261219-p2" />
+    <link rel="stylesheet" href="css/landing.css?v=20261219-p2" />
 </head>
-<body class="auth-landing">
-    <header class="app-header">
-        <div class="brand-mark" aria-label="AutoLease">
-            <img src="car_logo.png" alt="AutoLease logo" class="brand-logo-image" />
-            <div class="brand-text">
-                <span class="brand-name">AutoLease</span>
-                <span class="brand-tagline">Smart lease insights</span>
-            </div>
-        </div>
-    </header>
+<body class="landing-body">
 
-    <section class="hero">
-        <div class="hero__bg"></div>
-        <div class="hero__grid"></div>
-        <div class="hero__content container">
-            <img src="car_logo.png" alt="AutoLease logo" class="hero-logo" />
-            <h1>Extract Lease Insights<br /><span>in Seconds</span></h1>
-            <p class="hero__desc">Upload your car lease contract and let AI analyze it to reveal hidden fees, risks, and key financial details instantly.</p>
-            <div class="hero__buttons">
-                <button class="btn btn-primary" type="button" onclick="window.location.href='login.html'">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M21 19V5"/></svg>
-                    Log In
-                </button>
-                <button class="btn btn-outline" type="button" onclick="window.location.href='signup.html'">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                    Sign Up
-                </button>
+    <!-- Navigation -->
+    <header class="lp-nav">
+        <div class="al-container lp-nav__inner">
+            <a class="lp-brand" href="#top" aria-label="AutoLease Home">
+                <img src="car_logo.png" alt="AutoLease logo" class="lp-brand__logo" />
+                <span>AutoLease</span>
+            </a>
+
+            <nav class="lp-nav__links" aria-label="Primary navigation">
+                <a class="lp-nav__link" href="#features">Features</a>
+                <a class="lp-nav__link" href="#how-it-works">How It Works</a>
+                <a class="lp-nav__link" href="#benefits">Benefits</a>
+            </nav>
+
+            <div class="lp-nav__actions">
+                <a class="al-btn al-btn--ghost" href="login.html">Log In</a>
+                <a class="al-btn al-btn--primary" href="signup.html">Get Started</a>
             </div>
-            <div class="hero__scanner">
-                <div class="hero__scanner-line"></div>
-            </div>
-        </div>
-    </section>
-    <section class="features">
-        <div class="container">
-            <p class="section-label">Capabilities</p>
-            <h2 class="section-title">What AutoLease Detects</h2>
-            <div class="features__grid">
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/></svg>
-                    </div>
-                    <h3>AI Lease Analysis</h3>
-                    <p>Advanced language models parse every clause, term, and condition in your contract.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/><path d="m6.5 12.5 5 5"/><path d="m21 7-5 5"/></svg>
-                    </div>
-                    <h3>Hidden Fee Detection</h3>
-                    <p>Automatically flags acquisition fees, disposition charges, and buried cost escalators.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9.1 12 1.8 1.8 4-4"/></svg>
-                    </div>
-                    <h3>Lease Risk Score</h3>
-                    <p>A computed risk assessment based on penalty severity, mileage limits, and termination clauses.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-card__icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-                    </div>
-                    <h3>Simple Contract Summary</h3>
-                    <p>Complex legal language distilled into clear, actionable financial insights.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-    <section class="how-it-works">
-        <div class="container">
-            <p class="section-label">Process</p>
-            <h2 class="section-title">How It Works</h2>
-            <div class="steps">
-                <div class="step">
-                    <span class="step__number">01</span>
-                    <div class="step__content">
-                        <p class="step__label">Upload your lease document</p>
-                        <div class="step__divider"></div>
-                    </div>
-                </div>
-                <div class="step">
-                    <span class="step__number">02</span>
-                    <div class="step__content">
-                        <p class="step__label">AI analyzes the contract</p>
-                        <div class="step__divider"></div>
-                    </div>
-                </div>
-                <div class="step">
-                    <span class="step__number">03</span>
-                    <div class="step__content">
-                        <p class="step__label">Get clear insights and risk alerts</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-    <section class="benefits">
-        <div class="container">
-            <p class="section-label">Advantages</p>
-            <h2 class="section-title">Why AutoLease</h2>
-            <ul class="benefits__list">
-                <li class="benefits__item">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                    <span>Understand complex lease contracts easily</span>
-                </li>
-                <li class="benefits__item">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                    <span>Detect hidden costs before you sign</span>
-                </li>
-                <li class="benefits__item">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                    <span>Make smarter financial decisions</span>
-                </li>
-                <li class="benefits__item">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                    <span>AI-powered insights in seconds</span>
-                </li>
-            </ul>
-        </div>
-    </section>
-    <section class="cta">
-        <div class="container">
-            <h2>Ready to Analyze Your Lease?</h2>
-            <p>Upload your lease document and discover hidden insights instantly.</p>
-            <button class="btn btn-primary" type="button" onclick="window.location.href='login.html'">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M21 19V5"/></svg>
-                Log In to Start
+
+            <button
+                id="mobileMenuToggle"
+                class="lp-nav__toggle"
+                type="button"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="mobileMenu"
+            >
+                <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <line x1="4" y1="6" x2="20" y2="6" />
+                    <line x1="4" y1="12" x2="20" y2="12" />
+                    <line x1="4" y1="18" x2="20" y2="18" />
+                </svg>
             </button>
         </div>
-    </section>
-    <footer class="footer">
-        <div class="container">
-            <div class="footer__inner">
-                <div class="footer-logo-section">
-                    <img src="car_logo.png" alt="AutoLease logo" class="footer-logo" />
-                    <span class="footer__logo-text">AutoLease</span>
+
+        <nav id="mobileMenu" class="lp-mobile-menu" aria-label="Mobile navigation">
+            <a class="lp-nav__link" href="#features">Features</a>
+            <a class="lp-nav__link" href="#how-it-works">How It Works</a>
+            <a class="lp-nav__link" href="#benefits">Benefits</a>
+            <div class="lp-mobile-menu__actions">
+                <a class="al-btn al-btn--outline" href="login.html">Log In</a>
+                <a class="al-btn al-btn--primary" href="signup.html">Get Started</a>
+            </div>
+        </nav>
+    </header>
+
+    <main id="top">
+        <!-- Hero -->
+        <section class="lp-hero">
+            <div class="al-container lp-hero__grid">
+                <div>
+                    <span class="lp-hero__eyebrow">
+                        <span class="lp-dot" aria-hidden="true"></span>
+                        AI-Powered Lease Intelligence
+                    </span>
+                    <h1 class="lp-hero__title">
+                        Understand Your Car Lease <span class="lp-hero__title-accent">Before You Commit.</span>
+                    </h1>
+                    <p class="lp-hero__subtitle">
+                        Analyze lease agreements, uncover hidden costs, evaluate financial risks and make more informed vehicle leasing decisions with AI.
+                    </p>
+                    <div class="lp-hero__actions">
+                        <a class="al-btn al-btn--primary" href="signup.html">
+                            Analyze Your Lease
+                            <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                                <polyline points="12 5 19 12 12 19" />
+                            </svg>
+                        </a>
+                        <a class="al-btn al-btn--outline" href="#features">Explore Features</a>
+                    </div>
                 </div>
-                <div class="footer__links">
-                    <a href="#">About</a>
-                    <a href="#">Contact</a>
-                    <a href="#">Privacy Policy</a>
+
+                <!-- Original Automotive-Finance Vector Illustration -->
+                <div class="lp-hero__visual" role="img" aria-label="Stylized modern vehicle silhouette with lease analysis indicator lines">
+                    <svg class="lp-hero__visual-svg" viewBox="0 0 560 360" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#0f172a" />
+                                <stop offset="100%" stop-color="#172554" />
+                            </linearGradient>
+                            <linearGradient id="carGrad" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="#2563eb" />
+                                <stop offset="100%" stop-color="#06b6d4" />
+                            </linearGradient>
+                            <linearGradient id="glowGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35" />
+                                <stop offset="100%" stop-color="#06b6d4" stop-opacity="0" />
+                            </linearGradient>
+                        </defs>
+
+                        <rect width="560" height="360" rx="14" fill="url(#bgGrad)" />
+
+                        <!-- Subtle technical grid -->
+                        <g stroke="#334155" stroke-opacity="0.35" stroke-width="1">
+                            <line x1="0" y1="60" x2="560" y2="60" />
+                            <line x1="0" y1="120" x2="560" y2="120" />
+                            <line x1="0" y1="180" x2="560" y2="180" />
+                            <line x1="0" y1="240" x2="560" y2="240" />
+                            <line x1="0" y1="300" x2="560" y2="300" />
+                            <line x1="80" y1="0" x2="80" y2="360" />
+                            <line x1="160" y1="0" x2="160" y2="360" />
+                            <line x1="240" y1="0" x2="240" y2="360" />
+                            <line x1="320" y1="0" x2="320" y2="360" />
+                            <line x1="400" y1="0" x2="400" y2="360" />
+                            <line x1="480" y1="0" x2="480" y2="360" />
+                        </g>
+
+                        <!-- Ground horizon & light wash -->
+                        <ellipse cx="280" cy="252" rx="200" ry="22" fill="url(#glowGrad)" />
+                        <line x1="48" y1="248" x2="512" y2="248" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5" />
+
+                        <!-- Modern sedan silhouette -->
+                        <path
+                            d="M95 232 L112 192 Q122 172 152 168 L208 162 Q248 122 308 122 Q364 122 406 162 L448 172 Q466 178 468 202 L468 232 Z"
+                            fill="url(#carGrad)"
+                            fill-opacity="0.22"
+                            stroke="url(#carGrad)"
+                            stroke-width="2.5"
+                            stroke-linejoin="round"
+                        />
+                        <!-- Cabin windows -->
+                        <path
+                            d="M218 162 Q252 132 306 132 Q350 132 388 162 Z"
+                            fill="#0f172a"
+                            fill-opacity="0.65"
+                            stroke="#38bdf8"
+                            stroke-width="1.5"
+                            stroke-opacity="0.65"
+                        />
+                        <line x1="304" y1="132" x2="304" y2="162" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5" />
+
+                        <!-- Wheels -->
+                        <circle cx="174" cy="232" r="26" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" />
+                        <circle cx="174" cy="232" r="11" fill="#1e293b" stroke="#93c5fd" stroke-width="1.5" />
+                        <circle cx="394" cy="232" r="26" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" />
+                        <circle cx="394" cy="232" r="11" fill="#1e293b" stroke="#93c5fd" stroke-width="1.5" />
+
+                        <!-- Subtle callout nodes -->
+                        <g stroke="#06b6d4" stroke-width="1.25" stroke-dasharray="4 4" stroke-opacity="0.7">
+                            <line x1="252" y1="126" x2="252" y2="74" />
+                            <line x1="418" y1="168" x2="462" y2="108" />
+                        </g>
+                        <circle cx="252" cy="126" r="4" fill="#06b6d4" />
+                        <circle cx="418" cy="168" r="4" fill="#06b6d4" />
+
+                        <rect x="176" y="42" width="152" height="32" rx="8" fill="#101828" stroke="#38bdf8" stroke-opacity="0.5" />
+                        <text x="252" y="62" text-anchor="middle" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11" font-weight="600">Contract Terms Parsed</text>
+
+                        <rect x="378" y="76" width="144" height="32" rx="8" fill="#101828" stroke="#06b6d4" stroke-opacity="0.5" />
+                        <text x="450" y="96" text-anchor="middle" fill="#e2e8f0" font-family="Inter, sans-serif" font-size="11" font-weight="600">VIN Format Verified</text>
+
+                        <!-- Bottom subtle document bars -->
+                        <rect x="48" y="278" width="136" height="44" rx="8" fill="#101828" stroke="#334155" />
+                        <rect x="64" y="291" width="60" height="6" rx="3" fill="#38bdf8" fill-opacity="0.7" />
+                        <rect x="64" y="305" width="96" height="5" rx="2.5" fill="#475569" />
+
+                        <rect x="212" y="278" width="136" height="44" rx="8" fill="#101828" stroke="#334155" />
+                        <rect x="228" y="291" width="52" height="6" rx="3" fill="#06b6d4" fill-opacity="0.75" />
+                        <rect x="228" y="305" width="88" height="5" rx="2.5" fill="#475569" />
+
+                        <rect x="376" y="278" width="136" height="44" rx="8" fill="#101828" stroke="#334155" />
+                        <rect x="392" y="291" width="68" height="6" rx="3" fill="#2563eb" fill-opacity="0.85" />
+                        <rect x="392" y="305" width="92" height="5" rx="2.5" fill="#475569" />
+                    </svg>
+                    <div class="lp-hero__visual-caption">
+                        <span class="lp-hero__visual-pill">
+                            <span class="lp-dot" aria-hidden="true"></span>
+                            PDF &amp; Image Lease Analysis
+                        </span>
+                        <span>Structured extraction • Risk scoring • VIN lookup</span>
+                    </div>
                 </div>
             </div>
-            <div class="footer__bottom">
-                <p>&copy; 2026 AutoLease. All rights reserved.</p>
+        </section>
+
+        <!-- Trust & Value Strip -->
+        <section class="lp-trust" aria-label="Core value">
+            <div class="al-container lp-trust__grid">
+                <div class="lp-trust__item">
+                    <span class="lp-trust__icon" aria-hidden="true">
+                        <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="lp-trust__title">Document Understanding</h2>
+                        <p class="lp-trust__desc">Reads text-based PDFs, scanned contracts, and lease photos.</p>
+                    </div>
+                </div>
+
+                <div class="lp-trust__item">
+                    <span class="lp-trust__icon" aria-hidden="true">
+                        <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                            <line x1="12" y1="1" x2="12" y2="23" />
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="lp-trust__title">Financial Transparency</h2>
+                        <p class="lp-trust__desc">Brings payments, rates, mileage caps, and fees into clear view.</p>
+                    </div>
+                </div>
+
+                <div class="lp-trust__item">
+                    <span class="lp-trust__icon" aria-hidden="true">
+                        <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                            <line x1="12" y1="9" x2="12" y2="13" />
+                            <line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="lp-trust__title">Risk Awareness</h2>
+                        <p class="lp-trust__desc">Highlights high penalties, tight mileage limits, and missing terms.</p>
+                    </div>
+                </div>
+
+                <div class="lp-trust__item">
+                    <span class="lp-trust__icon" aria-hidden="true">
+                        <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                            <path d="m9 12 2 2 4-4" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="lp-trust__title">Vehicle Verification</h2>
+                        <p class="lp-trust__desc">Validates VIN format and checks vehicle details via NHTSA.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features -->
+        <section id="features" class="lp-section">
+            <div class="al-container">
+                <div class="lp-section__header">
+                    <span class="lp-section__label">Features</span>
+                    <h2 class="lp-section__title">Everything you need to review a lease agreement</h2>
+                    <p class="lp-section__subtitle">
+                        AutoLease turns dense legal paperwork into structured, actionable information so you know what you are signing.
+                    </p>
+                </div>
+
+                <div class="lp-features__grid">
+                    <article class="lp-feature-card">
+                        <span class="lp-feature-card__icon" aria-hidden="true">
+                            <svg class="al-icon" viewBox="0 0 24 24">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                                <line x1="16" y1="13" x2="8" y2="13" />
+                                <line x1="16" y1="17" x2="8" y2="17" />
+                            </svg>
+                        </span>
+                        <h3 class="lp-feature-card__title">AI Lease Analysis</h3>
+                        <p class="lp-feature-card__desc">
+                            Upload a PDF or image of your contract and automatically extract key terms including monthly payment, interest rate, tenure, mileage allowance, fees, and responsibilities.
+                        </p>
+                    </article>
+
+                    <article class="lp-feature-card">
+                        <span class="lp-feature-card__icon" aria-hidden="true">
+                            <svg class="al-icon" viewBox="0 0 24 24">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                <line x1="12" y1="8" x2="12" y2="12" />
+                                <line x1="12" y1="16" x2="12.01" y2="16" />
+                            </svg>
+                        </span>
+                        <h3 class="lp-feature-card__title">Lease Risk Assessment</h3>
+                        <p class="lp-feature-card__desc">
+                            Evaluate financial risk with a transparent 0–100 score across early termination fees, mileage limits, overage charges, payments, and interest rates, flagging missing terms.
+                        </p>
+                    </article>
+
+                    <article class="lp-feature-card">
+                        <span class="lp-feature-card__icon" aria-hidden="true">
+                            <svg class="al-icon" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                        </span>
+                        <h3 class="lp-feature-card__title">VIN Verification</h3>
+                        <p class="lp-feature-card__desc">
+                            Validate any 17-character Vehicle Identification Number and look up official make, model, and model year details from the NHTSA database.
+                        </p>
+                    </article>
+
+                    <article class="lp-feature-card">
+                        <span class="lp-feature-card__icon" aria-hidden="true">
+                            <svg class="al-icon" viewBox="0 0 24 24">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                            </svg>
+                        </span>
+                        <h3 class="lp-feature-card__title">AI Lease Assistant</h3>
+                        <p class="lp-feature-card__desc">
+                            Ask questions grounded strictly in your uploaded contract and generate concise plain-English summaries covering vehicle details, costs, penalties, and maintenance.
+                        </p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- How It Works -->
+        <section id="how-it-works" class="lp-section lp-section--surface">
+            <div class="al-container">
+                <div class="lp-section__header">
+                    <span class="lp-section__label">How It Works</span>
+                    <h2 class="lp-section__title">From contract upload to clarity in three steps</h2>
+                    <p class="lp-section__subtitle">
+                        No legal jargon required. Upload your document once and review everything in your private workspace.
+                    </p>
+                </div>
+
+                <div class="lp-steps">
+                    <div class="lp-step">
+                        <span class="lp-step__number">01</span>
+                        <h3 class="lp-step__title">Upload your lease document</h3>
+                        <p class="lp-step__desc">
+                            Select a text-based PDF, scanned contract, or clear photo of your car lease agreement.
+                        </p>
+                    </div>
+
+                    <div class="lp-step">
+                        <span class="lp-step__number">02</span>
+                        <h3 class="lp-step__title">Let AI analyze the details</h3>
+                        <p class="lp-step__desc">
+                            AutoLease extracts text, parses key financial and legal fields, and validates the structured data.
+                        </p>
+                    </div>
+
+                    <div class="lp-step">
+                        <span class="lp-step__number">03</span>
+                        <h3 class="lp-step__title">Review risks and understand</h3>
+                        <p class="lp-step__desc">
+                            Inspect your risk breakdown, verify the vehicle VIN, read a plain-English summary, or ask follow-up questions.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Benefits & Security -->
+        <section id="benefits" class="lp-section">
+            <div class="al-container lp-benefits__grid">
+                <div>
+                    <div class="lp-section__header">
+                        <span class="lp-section__label">Benefits</span>
+                        <h2 class="lp-section__title">Built for clearer, more confident leasing decisions</h2>
+                        <p class="lp-section__subtitle">
+                            Keep your lease documents organized, comparable, and accessible whenever you need to review a term.
+                        </p>
+                    </div>
+
+                    <ul class="lp-benefits__list">
+                        <li class="lp-benefit-item">
+                            <span class="lp-benefit-item__check" aria-hidden="true">
+                                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                            </span>
+                            <div>
+                                <h3 class="lp-benefit-item__title">Better lease visibility</h3>
+                                <p class="lp-benefit-item__desc">See important clauses side by side instead of scanning dozens of dense pages.</p>
+                            </div>
+                        </li>
+                        <li class="lp-benefit-item">
+                            <span class="lp-benefit-item__check" aria-hidden="true">
+                                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                            </span>
+                            <div>
+                                <h3 class="lp-benefit-item__title">Clearer financial information</h3>
+                                <p class="lp-benefit-item__desc">Spot early termination fees, excess mileage charges, and missing terms early.</p>
+                            </div>
+                        </li>
+                        <li class="lp-benefit-item">
+                            <span class="lp-benefit-item__check" aria-hidden="true">
+                                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                            </span>
+                            <div>
+                                <h3 class="lp-benefit-item__title">Structured document history</h3>
+                                <p class="lp-benefit-item__desc">Save extracted lease details and risk reports in your account so you can switch between agreements easily.</p>
+                            </div>
+                        </li>
+                        <li class="lp-benefit-item">
+                            <span class="lp-benefit-item__check" aria-hidden="true">
+                                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                            </span>
+                            <div>
+                                <h3 class="lp-benefit-item__title">Convenient AI assistance</h3>
+                                <p class="lp-benefit-item__desc">Ask focused questions and get plain-language summaries tied directly to your uploaded document.</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <aside class="lp-security-panel" aria-label="Account and document privacy">
+                    <span class="lp-security-panel__icon" aria-hidden="true">
+                        <svg class="al-icon al-icon--lg" viewBox="0 0 24 24">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                    </span>
+                    <h3 class="lp-security-panel__title">Secure authenticated document access</h3>
+                    <p class="lp-security-panel__desc">
+                        Every uploaded lease analysis and risk report is tied to your registered account and protected on the backend.
+                    </p>
+                    <div class="lp-security-panel__points">
+                        <div class="lp-security-point">
+                            <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            <span>Argon2id password hashing and strong password rules</span>
+                        </div>
+                        <div class="lp-security-point">
+                            <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            <span>HTTP-only cookie sessions with idle timeout and CSRF protection</span>
+                        </div>
+                        <div class="lp-security-point">
+                            <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            <span>Strict per-user ownership checks on every document endpoint</span>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- Final CTA -->
+        <section class="lp-cta">
+            <div class="al-container">
+                <div class="lp-cta__box">
+                    <h2 class="lp-cta__title">Make Your Next Lease Decision With Confidence.</h2>
+                    <p class="lp-cta__subtitle">Start understanding your lease agreement with AutoLease.</p>
+                    <a class="al-btn al-btn--primary" href="signup.html">
+                        Get Started
+                        <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                            <polyline points="12 5 19 12 12 19" />
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="lp-footer">
+        <div class="al-container">
+            <div class="lp-footer__grid">
+                <div>
+                    <a class="lp-brand" href="#top">
+                        <img src="car_logo.png" alt="AutoLease logo" class="lp-brand__logo" />
+                        <span>AutoLease</span>
+                    </a>
+                    <p class="lp-footer__desc">
+                        AI-powered car lease document analysis, risk assessment, VIN verification, and plain-language contract insights.
+                    </p>
+                </div>
+
+                <div>
+                    <h3 class="lp-footer__col-title">Product</h3>
+                    <ul class="lp-footer__list">
+                        <li><a class="lp-footer__link" href="#features">Features</a></li>
+                        <li><a class="lp-footer__link" href="#how-it-works">How It Works</a></li>
+                        <li><a class="lp-footer__link" href="#benefits">Benefits</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="lp-footer__col-title">Account</h3>
+                    <ul class="lp-footer__list">
+                        <li><a class="lp-footer__link" href="login.html">Log In</a></li>
+                        <li><a class="lp-footer__link" href="signup.html">Sign Up</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="lp-footer__bottom">
+                <span>&copy; 2026 AutoLease. All rights reserved.</span>
             </div>
         </div>
     </footer>
+
+    <script>
+        (function () {
+            var toggle = document.getElementById("mobileMenuToggle");
+            var menu = document.getElementById("mobileMenu");
+            if (!toggle || !menu) return;
+
+            function setOpen(isOpen) {
+                menu.classList.toggle("is-open", isOpen);
+                toggle.setAttribute("aria-expanded", String(isOpen));
+                toggle.setAttribute("aria-label", isOpen ? "Close navigation menu" : "Open navigation menu");
+            }
+
+            toggle.addEventListener("click", function () {
+                setOpen(!menu.classList.contains("is-open"));
+            });
+
+            menu.querySelectorAll("a").forEach(function (link) {
+                link.addEventListener("click", function () {
+                    setOpen(false);
+                });
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && menu.classList.contains("is-open")) {
+                    setOpen(false);
+                    toggle.focus();
+                }
+            });
+        })();
+    </script>
 </body>
 </html>

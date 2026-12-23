@@ -1,0 +1,439 @@
+/* ==========================================================================
+   AutoLease Reusable Component Library — Phase 1 Foundation
+   All classes are prefixed with .al- to avoid colliding with legacy style.css.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   A. Buttons
+   -------------------------------------------------------------------------- */
+.al-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: var(--space-2) var(--space-4);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    line-height: 1;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+        background-color var(--transition-fast),
+        border-color var(--transition-fast),
+        color var(--transition-fast),
+        box-shadow var(--transition-fast),
+        transform var(--transition-fast);
+}
+
+.al-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.al-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.al-btn:disabled,
+.al-btn.is-loading {
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.al-btn--primary {
+    background-color: var(--color-primary);
+    color: var(--color-text-inverse);
+    box-shadow: var(--shadow-xs);
+}
+
+.al-btn--primary:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+}
+
+.al-btn--primary:active:not(:disabled) {
+    background-color: var(--color-primary-active);
+}
+
+.al-btn--secondary {
+    background-color: var(--color-navy);
+    color: var(--color-text-inverse);
+    box-shadow: var(--shadow-xs);
+}
+
+.al-btn--secondary:hover:not(:disabled) {
+    background-color: var(--color-navy-hover);
+}
+
+.al-btn--outline {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    border-color: var(--color-border-strong);
+}
+
+.al-btn--outline:hover:not(:disabled) {
+    background-color: var(--color-surface-subtle);
+    border-color: var(--color-text-muted);
+}
+
+.al-btn--ghost {
+    background-color: transparent;
+    color: var(--color-text-secondary);
+}
+
+.al-btn--ghost:hover:not(:disabled) {
+    background-color: var(--color-surface-subtle);
+    color: var(--color-text);
+}
+
+.al-btn--danger {
+    background-color: var(--color-danger);
+    color: var(--color-text-inverse);
+}
+
+.al-btn--danger:hover:not(:disabled) {
+    background-color: var(--color-danger-hover);
+}
+
+.al-btn--icon {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: var(--radius-md);
+}
+
+.al-btn.is-loading::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-full);
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: al-spin 0.65s linear infinite;
+}
+
+/* --------------------------------------------------------------------------
+   B. Cards
+   -------------------------------------------------------------------------- */
+.al-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    box-shadow: var(--shadow-xs);
+}
+
+.al-card--interactive {
+    transition: border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base);
+    cursor: pointer;
+}
+
+.al-card--interactive:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+}
+
+.al-stat-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.al-stat-card__label {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.al-stat-card__value {
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-bold);
+    color: var(--color-text);
+    line-height: var(--leading-tight);
+}
+
+.al-feature-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.al-info-card {
+    background-color: var(--color-surface-subtle);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+}
+
+/* --------------------------------------------------------------------------
+   C. Form Controls
+   -------------------------------------------------------------------------- */
+.al-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.al-label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    color: var(--color-text);
+}
+
+.al-input,
+.al-textarea,
+.al-select,
+.al-search {
+    width: 100%;
+    min-height: 42px;
+    padding: var(--space-2) var(--space-3);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.al-input::placeholder,
+.al-textarea::placeholder,
+.al-search::placeholder {
+    color: var(--color-text-muted);
+}
+
+.al-input:focus-visible,
+.al-textarea:focus-visible,
+.al-select:focus-visible,
+.al-search:focus-visible {
+    outline: none;
+    border-color: var(--color-border-focus);
+    box-shadow: var(--focus-ring);
+}
+
+.al-textarea {
+    min-height: 96px;
+    resize: vertical;
+}
+
+.al-password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.al-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.al-checkbox input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--color-primary);
+}
+
+.al-validation-msg {
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+    color: var(--color-text-secondary);
+}
+
+.al-validation-msg.is-error {
+    color: var(--color-danger);
+}
+
+.al-validation-msg.is-success {
+    color: var(--color-success);
+}
+
+/* --------------------------------------------------------------------------
+   D. Feedback, Notifications, Badges & Loading States
+   -------------------------------------------------------------------------- */
+.al-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+}
+
+.al-alert--success {
+    background-color: var(--color-success-soft);
+    border-color: var(--color-success-border);
+    color: var(--color-success);
+}
+
+.al-alert--error {
+    background-color: var(--color-danger-soft);
+    border-color: var(--color-danger-border);
+    color: var(--color-danger);
+}
+
+.al-alert--warning {
+    background-color: var(--color-warning-soft);
+    border-color: var(--color-warning-border);
+    color: #92400e;
+}
+
+.al-alert--info {
+    background-color: var(--color-info-soft);
+    border-color: var(--color-info-border);
+    color: var(--color-info);
+}
+
+.al-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    line-height: 1.4;
+}
+
+.al-spinner {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-full);
+    border: 2.5px solid var(--color-border);
+    border-top-color: var(--color-primary);
+    animation: al-spin 0.7s linear infinite;
+}
+
+@keyframes al-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.al-skeleton {
+    border-radius: var(--radius-sm);
+    background: linear-gradient(
+        90deg,
+        var(--color-surface-subtle) 25%,
+        var(--color-border) 50%,
+        var(--color-surface-subtle) 75%
+    );
+    background-size: 200% 100%;
+    animation: al-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes al-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.al-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--space-3);
+    padding: var(--space-10) var(--space-6);
+    color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   E. Layout Utilities
+   -------------------------------------------------------------------------- */
+.al-container {
+    width: 100%;
+    max-width: var(--content-max-width);
+    margin-inline: auto;
+    padding-inline: var(--space-4);
+}
+
+.al-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.al-section-heading {
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
+    line-height: var(--leading-tight);
+    margin: 0;
+}
+
+.al-grid {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: 1fr;
+}
+
+.al-flex {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.al-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.al-divider {
+    height: 1px;
+    width: 100%;
+    background-color: var(--color-border);
+    border: 0;
+    margin: var(--space-4) 0;
+}
+
+@media (min-width: 768px) {
+    .al-container {
+        padding-inline: var(--space-6);
+    }
+    .al-grid--2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .al-grid--3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .al-grid--4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1200px) {
+    .al-grid--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .al-grid--4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
