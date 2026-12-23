@@ -1,414 +1,1198 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>AutoLease</title>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=20261219-hardening-1">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard – AutoLease</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/design-system.css?v=20261223-p50" />
+    <link rel="stylesheet" href="css/components.css?v=20261221-p4" />
+    <link rel="stylesheet" href="css/shell.css?v=20261223-p50" />
+    <link rel="stylesheet" href="css/dashboard.css?v=20261223-p50" />
+    <link rel="stylesheet" href="css/document-analysis.css?v=20261222-p43" />
+    <link rel="stylesheet" href="css/risk-vin.css?v=20261222-p44" />
+    <link rel="stylesheet" href="css/ai-assistant.css?v=20261222-p44" />
+    <link rel="stylesheet" href="css/document-history.css?v=20261221-p15" />
 </head>
-<body class="auth-landing main-page">
+<body class="dashboard-body">
 
-    <div class="hero__bg"></div>
-    <div class="hero__grid"></div>
+    <div class="al-shell">
+        <!-- Mobile Drawer Overlay -->
+        <div id="dashboardOverlay" class="al-shell__overlay" onclick="toggleMobileSidebar(false)" aria-hidden="true"></div>
 
-    <header class="app-header">
-        <div class="brand-mark" aria-label="AutoLease">
-            <img src="car_logo.png" alt="AutoLease logo" class="brand-logo-image" />
-            <div class="brand-text">
-                <span class="brand-name">AutoLease</span>
-                <span class="brand-tagline">Smart lease insights</span>
+        <!-- Left Application Sidebar -->
+        <aside id="dashboardSidebar" class="al-sidebar sidebar-menu" aria-label="Main navigation" aria-expanded="false">
+            <div class="al-sidebar__brand">
+                <a
+                    class="db-brand"
+                    href="#introScreen"
+                    aria-label="AutoLease Dashboard"
+                    onclick="goBack(); return false;"
+                >
+                    <img src="car_logo.png" alt="AutoLease logo" class="db-brand__logo" />
+                    <span class="db-brand__text">
+                        <span class="db-brand__name">AutoLease</span>
+                        <span class="db-brand__tagline">Lease Intelligence</span>
+                    </span>
+                </a>
             </div>
-        </div>
-        <div class="header-user-actions">
-            <span id="currentUserLabel" class="current-user-label"></span>
-            <button class="btn btn-outline logout" type="button" onclick="logout()">Log out</button>
-        </div>
-    </header>
 
-    <aside class="sidebar-menu">
-        <div class="sidebar-item" id="nav-ai" onclick="showSection('ai')">
-            <div class="sidebar-item-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M12 6v6l4 2.5"/></svg>
-            </div>
-            <span class="sidebar-item-label">AI Lease Analysis</span>
-        </div>
-        <div class="sidebar-item" id="nav-vin" onclick="showSection('vin')">
-            <div class="sidebar-item-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            </div>
-            <span class="sidebar-item-label">VIN Verification</span>
-        </div>
-        <div class="sidebar-item" id="nav-risk" onclick="showSection('risk')">
-            <div class="sidebar-item-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z"/><path d="M12 7v10"/><path d="M8 12h8"/></svg>
-            </div>
-            <span class="sidebar-item-label">Lease Risk Score</span>
-        </div>
-        <div class="sidebar-item" id="nav-chat" onclick="showSection('chat')">
-            <div class="sidebar-item-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            </div>
-            <span class="sidebar-item-label">AI Chat</span>
-        </div>
-        <div class="sidebar-item" id="nav-summary" onclick="showSection('summary')">
-            <div class="sidebar-item-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="13" x2="12" y2="17"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-            </div>
-            <span class="sidebar-item-label">Simple Contract Summary</span>
-        </div>
-        <div class="sidebar-item" id="nav-history" onclick="showSection('history')">
-            <div class="sidebar-item-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
-            </div>
-            <span class="sidebar-item-label">Document History</span>
-        </div>
-    </aside>
+            <nav class="al-sidebar__nav" aria-label="Dashboard sections">
+                <div class="al-sidebar__group-label">Workspace</div>
 
-    <div class="page">
-        <div id="activeDocBar" class="active-doc-bar" style="display:none;" aria-live="polite">
-            <div class="active-doc-info">
-                <span class="active-doc-label">Selected Document:</span>
-                <strong id="activeDocName" class="active-doc-name">None</strong>
-                <span id="activeDocStatus" class="history-status-badge">—</span>
-                <span id="activeDocId" class="active-doc-id"></span>
-            </div>
-            <button class="btn btn-outline active-doc-switch-btn" type="button" onclick="showSection('history')">Switch Document</button>
-        </div>
-        <section id="introScreen" class="intro-screen main-hero" style="display: flex;">
-            <div class="intro-shell">
-                <div class="intro-copy">
-                    <img src="car_logo.png" alt="AutoLease logo" class="hero-intro-logo" />
-                    <h1>Extract Lease Insights<br /><span>in Seconds</span></h1>
-                    <p class="hero__desc">Upload a PDF or image and get structured lease data instantly, then chat with AI to understand costs, clauses, and risks in simple language.</p>
-                    <div class="hero__buttons">
-                        <button class="btn btn-outline" type="button" onclick="showSection('ai')">Get Started</button>
-                    </div>
-                    <div class="intro-note">Secure analysis. Fast extraction. Smart lease answers.</div>
-                    <div class="hero__scanner">
-                        <div class="hero__scanner-line"></div>
-                    </div>
-                </div>
-            </div>
-        </section>
+                <button type="button" class="al-nav-item sidebar-item active" id="nav-dashboard" data-tooltip="Dashboard" onclick="goBack()">
+                    <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="9" rx="1" />
+                        <rect x="14" y="3" width="7" height="5" rx="1" />
+                        <rect x="14" y="12" width="7" height="9" rx="1" />
+                        <rect x="3" y="16" width="7" height="5" rx="1" />
+                    </svg>
+                    <span class="sidebar-item-label">Dashboard</span>
+                </button>
 
-        <div id="section-ai" class="page-content" style="display:none;">
-            <div class="section-back-row">
-                <button class="section-back-btn" onclick="goBack()">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                    Back
+                <button type="button" class="al-nav-item sidebar-item" id="nav-ai" data-tooltip="Analyze Lease" onclick="showSection('ai')">
+                    <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="16" y1="13" x2="8" y2="13" />
+                        <line x1="16" y1="17" x2="8" y2="17" />
+                    </svg>
+                    <span class="sidebar-item-label">Analyze Lease</span>
+                </button>
+
+                <button type="button" class="al-nav-item sidebar-item" id="nav-risk" data-tooltip="Risk Analysis" onclick="showSection('risk')">
+                    <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <line x1="12" y1="8" x2="12" y2="12" />
+                        <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    <span class="sidebar-item-label">Risk Analysis</span>
+                </button>
+
+                <button type="button" class="al-nav-item sidebar-item" id="nav-chat" data-tooltip="AI Assistant" onclick="showSection('chat')">
+                    <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                    <span class="sidebar-item-label">AI Assistant</span>
+                </button>
+
+                <button type="button" class="al-nav-item sidebar-item" id="nav-summary" data-tooltip="Contract Summary" onclick="showSection('summary')">
+                    <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <line x1="8" y1="6" x2="21" y2="6" />
+                        <line x1="8" y1="12" x2="21" y2="12" />
+                        <line x1="8" y1="18" x2="21" y2="18" />
+                        <line x1="3" y1="6" x2="3.01" y2="6" />
+                        <line x1="3" y1="12" x2="3.01" y2="12" />
+                        <line x1="3" y1="18" x2="3.01" y2="18" />
+                    </svg>
+                    <span class="sidebar-item-label">Contract Summary</span>
+                </button>
+
+                <div class="al-sidebar__group-label">Tools &amp; Records</div>
+
+                <button type="button" class="al-nav-item sidebar-item" id="nav-vin" data-tooltip="VIN Verification" onclick="showSection('vin')">
+                    <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <span class="sidebar-item-label">VIN Verification</span>
+                </button>
+
+                <button type="button" class="al-nav-item sidebar-item" id="nav-history" data-tooltip="Document History" onclick="showSection('history')">
+                    <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <path d="M3 3v5h5" />
+                        <path d="M12 7v5l4 2" />
+                    </svg>
+                    <span class="sidebar-item-label">Document History</span>
+                </button>
+            </nav>
+
+            <!-- Sidebar Account Profile Trigger (Details & Logout inside Popover) -->
+            <div class="db-sidebar-footer">
+                <button
+                    id="sidebarUserCard"
+                    class="db-profile-trigger"
+                    type="button"
+                    aria-label="Account profile"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="sidebarProfileMenu"
+                    onclick="toggleProfileMenu()"
+                >
+                    <span class="db-profile-trigger__badge" aria-hidden="true">
+                        <svg class="al-icon" viewBox="0 0 24 24">
+                            <circle cx="12" cy="8" r="4" />
+                            <path d="M20 21a8 8 0 0 0-16 0" />
+                        </svg>
+                    </span>
+                    <span class="db-profile-trigger__label">Account</span>
+                    <svg class="al-icon db-profile-trigger__chevron" viewBox="0 0 24 24" aria-hidden="true">
+                        <polyline points="18 15 12 9 6 15" />
+                    </svg>
                 </button>
             </div>
-            <section class="card">
-                <div class="upload-row">
-                    <label class="file-pill" for="fileInput">Choose PDF/Image</label>
-                    <input type="file" id="fileInput" accept=".pdf,image/*" style="display:none;" />
-                    <button class="btn btn-primary upload-action" onclick="uploadFile()">Extract</button>
-                </div>
+        </aside>
 
-            <div class="result-panel">
-                <div class="result-header">
-                    <span>Output</span>
+        <!-- Account Profile Popover Menu (Unclipped above Sidebar Footer) -->
+        <div
+            id="sidebarProfileMenu"
+            class="db-profile-menu"
+            role="menu"
+            aria-label="Account options"
+            style="display:none;"
+        >
+            <div class="db-profile-menu__header">
+                <span id="sidebarAvatarInitials" class="db-profile-menu__avatar" aria-hidden="true">AL</span>
+                <div class="db-profile-menu__meta">
+                    <span id="sidebarUserName" class="db-profile-menu__name">Authenticated User</span>
+                    <span id="sidebarUserEmail" class="db-profile-menu__email"></span>
                 </div>
-                <div id="loading" class="loading-spinner" style="display:none;">
-                    <div class="spinner"></div>
-                    <p>Extracting data...</p>
-                </div>
-                <pre id="result" class="result-content"></pre>
             </div>
-
-            <div id="uploadSuccessBanner" class="upload-success-banner" style="display:none;">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                <span>Lease extracted successfully! Ask questions in</span>
-                <button class="go-chat-btn" onclick="showSection('chat')">AI Chat &rarr;</button>
-            </div>
-            </section>
+            <div class="db-profile-menu__divider" role="separator"></div>
+            <button
+                id="sidebarLogoutBtn"
+                class="db-logout-btn"
+                type="button"
+                role="menuitem"
+                aria-label="Log out"
+                onclick="logout()"
+            >
+                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span class="db-logout-label">Log out</span>
+            </button>
         </div>
 
-        <div id="section-chat" class="page-content" style="display:none;">
-            <div class="section-back-row">
-                <button class="section-back-btn" onclick="goBack()">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                    Back
-                </button>
-            </div>
-            <section class="card">
-                <div class="chat-section" style="display:block;">
-                    <div class="chat-header">
-                        <span>Ask About Your Lease</span>
-                        <span class="chat-hint">AI Assistant</span>
-                    </div>
-                    <div id="chatBox" class="chat-messages">
-                        <div class="message bot-message"><span>Hi! Upload a lease document first, then I can answer your questions about it.</span></div>
-                    </div>
-                    <div class="chat-input-row">
-                        <input
-                            id="chatInput"
-                            type="text"
-                            placeholder="Ask a question about this lease..."
-                            onkeypress="handleChatKeyPress(event)"
-                        />
-                        <button class="chat-send" onclick="sendChat()">Send</button>
-                    </div>
+        <!-- Main Body Column -->
+        <div class="al-shell__body">
+            <!-- Top Navigation Header -->
+            <header class="al-header app-header">
+                <div class="al-header__left">
+                    <button
+                        id="mobileSidebarToggle"
+                        class="al-btn al-btn--outline al-btn--icon al-header__menu-btn"
+                        type="button"
+                        aria-label="Open navigation"
+                        aria-expanded="false"
+                        aria-controls="dashboardSidebar"
+                        onclick="toggleMobileSidebar()"
+                    >
+                        <svg class="al-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <line x1="4" y1="6" x2="20" y2="6" />
+                            <line x1="4" y1="12" x2="20" y2="12" />
+                            <line x1="4" y1="18" x2="20" y2="18" />
+                        </svg>
+                    </button>
+                    <a class="al-header__brand" href="#introScreen" onclick="goBack(); return false;">
+                        <img src="car_logo.png" alt="AutoLease logo" class="al-header__logo" />
+                        <span class="al-header__brand-text">
+                            <span class="al-header__brand-name">AutoLease</span>
+                            <span class="al-header__brand-tagline">Lease Intelligence</span>
+                        </span>
+                    </a>
                 </div>
-            </section>
-        </div>
+            </header>
 
-        <div id="section-risk" class="page-content" style="display:none;">
-            <div class="section-back-row">
-                <button class="section-back-btn" onclick="goBack()">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                    Back
-                </button>
-            </div>
-            <section class="card">
-                <div class="risk-section">
-                    <div class="risk-header">
-                        <span>Lease Risk Assessment</span>
+            <!-- Main Content Workspace -->
+            <main class="al-main page">
+                <!-- Active Document Bar -->
+                <div id="activeDocBar" class="active-doc-bar" style="display:none;" aria-live="polite">
+                    <div class="active-doc-info">
+                        <span class="active-doc-label">Selected Document:</span>
+                        <strong id="activeDocName" class="active-doc-name">None</strong>
+                        <span id="activeDocStatus" class="history-status-badge">—</span>
+                        <span id="activeDocId" class="active-doc-id"></span>
                     </div>
-                    
-                    <div id="risk-empty" class="risk-empty-state" style="display:flex;">
-                        <div class="risk-empty-message">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                            <p>Upload and extract a lease document first to analyze its risk level.</p>
-                            <button class="btn btn-primary" onclick="showSection('ai')">Upload Document</button>
+                    <button class="al-btn al-btn--outline" type="button" onclick="showSection('history')">Switch Document</button>
+                </div>
+
+                <!-- Dashboard Overview (#introScreen) -->
+                <section id="introScreen" class="db-overview" style="display: flex;" aria-label="Dashboard overview">
+                    <!-- Welcome Banner -->
+                    <div class="db-welcome">
+                        <div>
+                            <span class="db-welcome__eyebrow">
+                                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                </svg>
+                                Private Lease Workspace
+                            </span>
+                            <h2 id="welcomeGreeting" class="db-welcome__title">Welcome back</h2>
+                            <p class="db-welcome__subtitle">
+                                Manage your vehicle lease documents, understand financial risks, and get AI-powered insights in one place.
+                            </p>
+                        </div>
+                        <div class="db-welcome__actions">
+                            <button class="al-btn al-btn--primary" type="button" onclick="showSection('ai')">
+                                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                    <polyline points="17 8 12 3 7 8" />
+                                    <line x1="12" y1="3" x2="12" y2="15" />
+                                </svg>
+                                Analyze Lease
+                            </button>
+                            <button class="al-btn al-btn--outline db-welcome__secondary-btn" type="button" onclick="showSection('history')">
+                                Document History
+                            </button>
                         </div>
                     </div>
-                    
-                    <div id="risk-results" class="risk-results" style="display:none;">
-                        <div class="risk-results-grid">
-                            <div class="risk-left-column">
-                                <div class="risk-score-container">
-                                    <div class="risk-score-left">
-                                        <div id="risk-score-badge" class="risk-badge low">
-                                            <div class="risk-score-number" id="risk-score-number">—</div>
-                                            <div class="risk-score-label" id="risk-score-label">—</div>
-                                        </div>
-                                    </div>
-                                    <div class="risk-advisory-box">
-                                        <div class="risk-advisory-header">
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                                            <span>Risk Advisory</span>
-                                        </div>
-                                        <p id="risk-score-notes" class="risk-notes"></p>
-                                    </div>
-                                </div>
-                            </div>
 
-                            <div class="risk-right-column">
-                                <div class="risk-breakdown">
-                                    <div class="risk-breakdown-header">
-                                        <span>Factor Breakdown</span>
-                                        <button class="risk-toggle-btn" onclick="toggleRiskBreakdown()">
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                                        </button>
-                                    </div>
-                                    <div id="risk-breakdown-content" class="risk-breakdown-content" style="display:grid;">
-                                        <div class="risk-factor">
-                                            <div class="risk-factor-name">Early Termination Fee</div>
-                                            <div class="risk-factor-value" id="risk-factor-termination-value">—</div>
-                                            <div class="risk-factor-bar">
-                                                <div class="risk-factor-bar-fill" id="risk-factor-termination-bar" style="width:0%"></div>
-                                            </div>
-                                            <div class="risk-factor-meta">
-                                                <span id="risk-factor-termination-score">—</span>
-                                                <span id="risk-factor-termination-severity" class="risk-severity">—</span>
-                                                <span class="risk-factor-weight">40%</span>
-                                            </div>
-                                        </div>
-                                        <div class="risk-factor">
-                                            <div class="risk-factor-name">Allowed Mileage</div>
-                                            <div class="risk-factor-value" id="risk-factor-mileage-value">—</div>
-                                            <div class="risk-factor-bar">
-                                                <div class="risk-factor-bar-fill" id="risk-factor-mileage-bar" style="width:0%"></div>
-                                            </div>
-                                            <div class="risk-factor-meta">
-                                                <span id="risk-factor-mileage-score">—</span>
-                                                <span id="risk-factor-mileage-severity" class="risk-severity">—</span>
-                                                <span class="risk-factor-weight">30%</span>
-                                            </div>
-                                        </div>
-                                        <div class="risk-factor">
-                                            <div class="risk-factor-name">Excess Mileage Fee</div>
-                                            <div class="risk-factor-value" id="risk-factor-excess-fee-value">—</div>
-                                            <div class="risk-factor-bar">
-                                                <div class="risk-factor-bar-fill" id="risk-factor-excess-fee-bar" style="width:0%"></div>
-                                            </div>
-                                            <div class="risk-factor-meta">
-                                                <span id="risk-factor-excess-fee-score">—</span>
-                                                <span id="risk-factor-excess-fee-severity" class="risk-severity">—</span>
-                                                <span class="risk-factor-weight">20%</span>
-                                            </div>
-                                        </div>
-                                        <div class="risk-factor">
-                                            <div class="risk-factor-name">Monthly Payment</div>
-                                            <div class="risk-factor-value" id="risk-factor-payment-value">—</div>
-                                            <div class="risk-factor-bar">
-                                                <div class="risk-factor-bar-fill" id="risk-factor-payment-bar" style="width:0%"></div>
-                                            </div>
-                                            <div class="risk-factor-meta">
-                                                <span id="risk-factor-payment-score">—</span>
-                                                <span id="risk-factor-payment-severity" class="risk-severity">—</span>
-                                                <span class="risk-factor-weight">5%</span>
-                                            </div>
-                                        </div>
-                                        <div class="risk-factor">
-                                            <div class="risk-factor-name">Interest Rate</div>
-                                            <div class="risk-factor-value" id="risk-factor-interest-value">—</div>
-                                            <div class="risk-factor-bar">
-                                                <div class="risk-factor-bar-fill" id="risk-factor-interest-bar" style="width:0%"></div>
-                                            </div>
-                                            <div class="risk-factor-meta">
-                                                <span id="risk-factor-interest-score">—</span>
-                                                <span id="risk-factor-interest-severity" class="risk-severity">—</span>
-                                                <span class="risk-factor-weight">5%</span>
-                                            </div>
-                                        </div>
-                                    </div>
+                    <!-- Overview Statistics (Real API data only) -->
+                    <div class="al-grid al-grid--4" aria-label="Workspace statistics">
+                        <div class="al-stat-card">
+                            <span class="al-stat-card__label">Total Documents</span>
+                            <span id="statTotalDocs" class="al-stat-card__value">—</span>
+                            <span class="db-stat-card__sub">Saved in your account</span>
+                        </div>
+                        <div class="al-stat-card">
+                            <span class="al-stat-card__label">Completed Analyses</span>
+                            <span id="statCompletedDocs" class="al-stat-card__value">—</span>
+                            <span class="db-stat-card__sub">Successfully extracted</span>
+                        </div>
+                        <div class="al-stat-card">
+                            <span class="al-stat-card__label">Pending / Failed</span>
+                            <span id="statPendingFailedDocs" class="al-stat-card__value">—</span>
+                            <span class="db-stat-card__sub">Partial or incomplete</span>
+                        </div>
+                        <div class="al-stat-card">
+                            <span class="al-stat-card__label">Latest Activity</span>
+                            <span id="statLatestUpload" class="al-stat-card__value al-stat-card__value--truncate">—</span>
+                            <span class="db-stat-card__sub">Most recent upload</span>
+                        </div>
+                    </div>
+
+                    <!-- Selected Document & Workspace Insights -->
+                    <div class="db-context-grid">
+                        <div id="dbSelectedDocCard" class="al-card db-selected-card">
+                            <div class="db-selected-card__head">
+                                <div>
+                                    <span class="al-stat-card__label">Selected Document</span>
+                                    <h3 id="dbSelectedDocTitle" class="db-selected-card__title">No document selected</h3>
                                 </div>
+                                <span id="dbSelectedDocStatus" class="history-status-badge" style="display:none;">—</span>
+                            </div>
+                            <p id="dbSelectedDocDesc" class="db-selected-card__desc">
+                                Select a saved lease or analyze a new agreement to unlock risk scoring, AI Q&amp;A, and contract summaries.
+                            </p>
+                            <div class="db-selected-card__actions">
+                                <button id="dbSelectedDocPrimaryBtn" class="al-btn al-btn--primary al-btn--sm" type="button" onclick="showSection('ai')">Analyze Lease</button>
+                                <button id="dbSelectedDocSecondaryBtn" class="al-btn al-btn--outline al-btn--sm" type="button" onclick="showSection('history')">Document History</button>
                             </div>
                         </div>
-                        
-                        <div id="risk-missing-fields" class="risk-missing-fields" style="display:none;">
-                            <div class="risk-alert-icon">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                            </div>
+
+                        <div class="al-card db-insights-card">
                             <div>
-                                <p class="risk-alert-title">Missing Information</p>
-                                <p id="risk-missing-list" class="risk-alert-text"></p>
+                                <span class="al-stat-card__label">Workspace Insights</span>
+                                <h3 class="db-selected-card__title">Recent Activity Summary</h3>
+                            </div>
+                            <ul id="dbWorkspaceInsightsList" class="db-insights-list">
+                                <li class="db-insights-item">
+                                    <span class="db-insights-item__label">Status</span>
+                                    <span class="db-insights-item__value">Loading workspace summary...</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div>
+                        <div class="db-section-header">
+                            <h2 class="db-section-title">Quick Actions</h2>
+                        </div>
+                        <div id="dbQuickActionNotice" class="db-quick-notice" role="status" aria-live="polite" style="display:none;">
+                            <span id="dbQuickActionNoticeText">Select or upload a lease document first to use this tool.</span>
+                            <div class="db-quick-notice__actions">
+                                <button class="al-btn al-btn--primary al-btn--sm" type="button" onclick="showSection('ai')">Analyze Lease</button>
+                                <button class="al-btn al-btn--outline al-btn--sm" type="button" onclick="showSection('history')">Document History</button>
+                            </div>
+                        </div>
+                        <div class="al-grid al-grid--4">
+                            <button type="button" class="db-action-card" onclick="showSection('ai')">
+                                <span class="db-action-card__icon" aria-hidden="true">
+                                    <svg class="al-icon" viewBox="0 0 24 24">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                    </svg>
+                                </span>
+                                <h3 class="db-action-card__title">Analyze Lease</h3>
+                                <p class="db-action-card__desc">Upload a PDF or image to extract structured lease information.</p>
+                                <span class="db-action-card__link">Open analyzer &rarr;</span>
+                            </button>
+
+                            <button type="button" class="db-action-card" onclick="openDocumentFeature('risk')">
+                                <span class="db-action-card__icon" aria-hidden="true">
+                                    <svg class="al-icon" viewBox="0 0 24 24">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                        <line x1="12" y1="8" x2="12" y2="12" />
+                                        <line x1="12" y1="16" x2="12.01" y2="16" />
+                                    </svg>
+                                </span>
+                                <h3 class="db-action-card__title">Review Risk</h3>
+                                <p class="db-action-card__desc">Review the financial and contractual risk of a selected lease.</p>
+                                <span class="db-action-card__link">View risk &rarr;</span>
+                            </button>
+
+                            <button type="button" class="db-action-card" onclick="openDocumentFeature('chat')">
+                                <span class="db-action-card__icon" aria-hidden="true">
+                                    <svg class="al-icon" viewBox="0 0 24 24">
+                                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                    </svg>
+                                </span>
+                                <h3 class="db-action-card__title">AI Assistant</h3>
+                                <p class="db-action-card__desc">Ask questions about your lease agreement.</p>
+                                <span class="db-action-card__link">Start chat &rarr;</span>
+                            </button>
+
+                            <button type="button" class="db-action-card" onclick="showSection('history')">
+                                <span class="db-action-card__icon" aria-hidden="true">
+                                    <svg class="al-icon" viewBox="0 0 24 24">
+                                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                        <path d="M3 3v5h5" />
+                                        <path d="M12 7v5l4 2" />
+                                    </svg>
+                                </span>
+                                <h3 class="db-action-card__title">Document History</h3>
+                                <p class="db-action-card__desc">Access and manage previously uploaded lease documents.</p>
+                                <span class="db-action-card__link">Browse history &rarr;</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Recent Documents -->
+                    <div class="al-card">
+                        <div class="db-section-header">
+                            <h2 class="db-section-title">Recent Documents</h2>
+                            <button class="al-btn al-btn--ghost" type="button" onclick="showSection('history')">View all</button>
+                        </div>
+
+                        <div id="recentDocsLoading" class="history-loading" style="display:none;">
+                            <div class="al-spinner"></div>
+                            <span>Loading recent documents...</span>
+                        </div>
+
+                        <div id="recentDocsError" class="al-alert al-alert--error" style="display:none;"></div>
+
+                        <div id="recentDocsEmpty" class="al-empty-state" style="display:none;">
+                            <p>No lease documents uploaded yet. Upload your first agreement to get started.</p>
+                            <button class="al-btn al-btn--primary" type="button" onclick="showSection('ai')">Analyze a Lease Document</button>
+                        </div>
+
+                        <div id="recentDocsList" class="db-recent-list" style="display:none;"></div>
+                    </div>
+                </section>
+
+                <!-- Existing Feature Sections (DOM IDs & Handlers Preserved) -->
+                <div id="section-ai" class="page-content" style="display:none;">
+                    <div class="section-back-row">
+                        <button class="section-back-btn" type="button" aria-label="Back to Dashboard" onclick="goBack()">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                            <span>Dashboard</span>
+                        </button>
+                    </div>
+
+                    <div class="da-container">
+                        <!-- Section Header -->
+                        <div class="da-header">
+                            <div class="da-header__copy">
+                                <span class="da-header__kicker">DOCUMENT INTELLIGENCE</span>
+                                <h2 class="da-header__title">AI Lease Document Analysis</h2>
+                                <p class="da-header__subtitle">
+                                    Upload your vehicle lease agreement and let AI extract financial terms, identify important conditions and help you understand your lease.
+                                </p>
+                            </div>
+                            <span class="da-ai-badge">
+                                <span class="da-ai-badge__dot" aria-hidden="true"></span>
+                                AI-Powered Analysis
+                            </span>
+                        </div>
+
+                        <!-- Feature Overview Cards (Informational) -->
+                        <div class="da-features-grid" aria-label="Analysis capabilities">
+                            <div class="da-feature-card">
+                                <span class="da-feature-card__icon da-feature-card__icon--blue" aria-hidden="true">
+                                    <svg class="al-icon" viewBox="0 0 24 24">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                        <circle cx="11.5" cy="14.5" r="2.5" />
+                                        <line x1="13.5" y1="16.5" x2="15.5" y2="18.5" />
+                                    </svg>
+                                </span>
+                                <div class="da-feature-card__body">
+                                    <h3 class="da-feature-card__title">Smart Data Extraction</h3>
+                                    <p class="da-feature-card__desc">
+                                        Extract monthly payments, lease terms, mileage limits and other important details.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="da-feature-card">
+                                <span class="da-feature-card__icon da-feature-card__icon--teal" aria-hidden="true">
+                                    <svg class="al-icon" viewBox="0 0 24 24">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                        <line x1="12" y1="8" x2="12" y2="12" />
+                                        <line x1="12" y1="16" x2="12.01" y2="16" />
+                                    </svg>
+                                </span>
+                                <div class="da-feature-card__body">
+                                    <h3 class="da-feature-card__title">Risk Detection</h3>
+                                    <p class="da-feature-card__desc">
+                                        Identify potentially expensive clauses, hidden fees and unfavorable conditions.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="da-feature-card">
+                                <span class="da-feature-card__icon da-feature-card__icon--cyan" aria-hidden="true">
+                                    <svg class="al-icon" viewBox="0 0 24 24">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                        <line x1="16" y1="13" x2="8" y2="13" />
+                                        <line x1="16" y1="17" x2="8" y2="17" />
+                                        <line x1="10" y1="9" x2="8" y2="9" />
+                                    </svg>
+                                </span>
+                                <div class="da-feature-card__body">
+                                    <h3 class="da-feature-card__title">AI Contract Summary</h3>
+                                    <p class="da-feature-card__desc">
+                                        Convert complex lease language into a clear, understandable summary.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Upload Card -->
+                        <section class="al-card da-upload-card" aria-label="Document upload">
+                            <div class="da-upload-card__header">
+                                <div>
+                                    <h3 class="da-upload-card__title">Upload your lease agreement</h3>
+                                    <p class="da-upload-card__subtitle">
+                                        Upload a PDF contract or clear image scan for structured AI extraction.
+                                    </p>
+                                </div>
+                                <span class="da-format-pill">
+                                    <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                    </svg>
+                                    PDF &amp; Images &bull; Max 15 MB
+                                </span>
+                            </div>
+
+                            <input
+                                type="file"
+                                id="fileInput"
+                                accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tiff,.tif,application/pdf,image/*"
+                                style="display:none;"
+                            />
+
+                            <div
+                                id="daDropzone"
+                                class="da-dropzone"
+                                role="button"
+                                tabindex="0"
+                                aria-label="Upload your lease document by clicking or dragging a file here"
+                            >
+                                <span class="da-dropzone__icon" aria-hidden="true">
+                                    <svg class="al-icon al-icon--lg" viewBox="0 0 24 24">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <polyline points="17 8 12 3 7 8" />
+                                        <line x1="12" y1="3" x2="12" y2="15" />
+                                    </svg>
+                                </span>
+                                <p class="da-dropzone__title">Drag and drop your lease document</p>
+                                <p class="da-dropzone__hint">
+                                    Or browse files from your device.
+                                </p>
+                                <button
+                                    id="daBrowseBtn"
+                                    class="al-btn al-btn--primary da-browse-btn"
+                                    type="button"
+                                >
+                                    Browse Files
+                                </button>
+                                <span class="da-dropzone__meta">
+                                    Supported formats: PDF, PNG, JPG, JPEG, WebP, BMP, TIFF &bull; Maximum file size: 15 MB
+                                </span>
+                            </div>
+
+                            <!-- Selected File Preview -->
+                            <div id="daFileChip" class="da-file-chip" style="display:none;" aria-live="polite">
+                                <div class="da-file-chip__info">
+                                    <span class="da-file-chip__icon" aria-hidden="true">
+                                        <svg class="al-icon" viewBox="0 0 24 24">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                            <polyline points="14 2 14 8 20 8" />
+                                        </svg>
+                                    </span>
+                                    <div class="da-file-chip__text">
+                                        <span id="daSelectedFileName" class="da-file-chip__name">—</span>
+                                        <span id="daSelectedFileMeta" class="da-file-chip__size">—</span>
+                                    </div>
+                                </div>
+                                <div class="da-file-chip__actions">
+                                    <button
+                                        id="daReplaceFileBtn"
+                                        class="al-btn al-btn--ghost"
+                                        type="button"
+                                    >
+                                        Replace
+                                    </button>
+                                    <button
+                                        id="daRemoveFileBtn"
+                                        class="al-btn al-btn--outline"
+                                        type="button"
+                                    >
+                                        Remove
+                                    </button>
+                                    <button
+                                        class="al-btn al-btn--primary upload-action"
+                                        type="button"
+                                        onclick="uploadFile()"
+                                    >
+                                        Analyze Lease
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Validation / Upload Error -->
+                            <div id="daUploadError" class="al-alert al-alert--error" style="display:none;" role="alert" aria-live="polite"></div>
+
+                            <!-- Processing State -->
+                            <div id="loading" class="da-processing-box" style="display:none;" aria-live="polite">
+                                <div class="da-processing-box__top">
+                                    <div class="al-spinner" aria-hidden="true"></div>
+                                    <span id="daProcessingLabel">Uploading and extracting lease terms...</span>
+                                </div>
+                                <div class="da-progress-track" aria-hidden="true">
+                                    <div class="da-progress-bar"></div>
+                                </div>
+                                <p class="da-processing-box__hint">
+                                    Reading document structure, running OCR if scanned, and validating extracted fields.
+                                </p>
+                            </div>
+                        </section>
+
+                        <!-- Trust & Processing Information Row -->
+                        <div class="da-trust-strip" aria-label="Processing details">
+                            <div class="da-trust-item">
+                                <span class="da-trust-item__icon" aria-hidden="true">
+                                    <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong class="da-trust-item__title">Secure Processing</strong>
+                                    <p class="da-trust-item__desc">Your documents are handled through the existing authenticated workflow.</p>
+                                </div>
+                            </div>
+                            <div class="da-trust-item">
+                                <span class="da-trust-item__icon" aria-hidden="true">
+                                    <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong class="da-trust-item__title">AI-Powered Analysis</strong>
+                                    <p class="da-trust-item__desc">Extract important lease information automatically.</p>
+                                </div>
+                            </div>
+                            <div class="da-trust-item">
+                                <span class="da-trust-item__icon" aria-hidden="true">
+                                    <svg class="al-icon al-icon--sm" viewBox="0 0 24 24">
+                                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                                        <polyline points="22 4 12 14.01 9 11.01" />
+                                    </svg>
+                                </span>
+                                <div>
+                                    <strong class="da-trust-item__title">Clear Insights</strong>
+                                    <p class="da-trust-item__desc">Understand financial terms and potential risks.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Hidden raw fallback output preserved for DOM compatibility -->
+                        <pre id="result" style="display:none;" aria-hidden="true"></pre>
+
+                        <!-- Structured Extraction Results -->
+                        <div id="daResultsContainer" class="da-container" style="display:none;">
+                            <div id="daMetaStrip" class="da-meta-strip"></div>
+
+                            <div id="daWarningsBox" class="al-alert al-alert--warning" style="display:none;" role="status" aria-live="polite"></div>
+
+                            <div id="daCategoryGrid" class="da-results-grid"></div>
+                        </div>
+
+                        <!-- Post-Extraction Actions (#uploadSuccessBanner ID preserved) -->
+                        <div id="uploadSuccessBanner" class="da-actions-bar" style="display:none;">
+                            <div class="da-actions-bar__msg">
+                                <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                                    <polyline points="22 4 12 14.01 9 11.01" />
+                                </svg>
+                                <span>Lease extracted and saved to your account.</span>
+                            </div>
+                            <div class="da-actions-bar__btns">
+                                <button class="al-btn al-btn--primary" type="button" onclick="showSection('risk')">View Risk Analysis</button>
+                                <button class="al-btn al-btn--outline go-chat-btn" type="button" onclick="showSection('chat')">Ask AI Assistant</button>
+                                <button class="al-btn al-btn--outline" type="button" onclick="showSection('summary')">View Contract Summary</button>
+                                <button class="al-btn al-btn--ghost" type="button" onclick="resetUploadSelection()">Upload Another Document</button>
                             </div>
                         </div>
                     </div>
-                    
-                    <div id="risk-loading" class="risk-loading" style="display:none;">
-                        <div class="spinner"></div>
-                        <p>Analyzing lease risk...</p>
-                    </div>
-                    
-                    <div class="risk-action-row">
-                        <button class="btn btn-primary" id="risk-generate-btn" onclick="generateRiskScore()" style="display:none;">Generate Risk Score</button>
-                        <button class="btn btn-outline" id="risk-regenerate-btn" onclick="generateRiskScore()" style="display:none;">Re-analyze</button>
-                    </div>
                 </div>
-            </section>
-        </div>
 
-        <div id="section-summary" class="page-content" style="display:none;">
-            <div class="section-back-row">
-                <button class="section-back-btn" onclick="goBack()">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                    Back
-                </button>
-            </div>
-            <section class="card">
-                <div class="summary-section">
-                    <div class="summary-header">
-                        <span>Simple Contract Summary</span>
+                <div id="section-chat" class="page-content" style="display:none;">
+                    <div class="section-back-row">
+                        <button class="section-back-btn" type="button" aria-label="Back to Dashboard" onclick="goBack()">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                            <span>Dashboard</span>
+                        </button>
                     </div>
-                    
-                    <div id="summary-empty" class="summary-empty-state" style="display:flex;">
-                        <div class="summary-empty-message">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-                            <p>Upload and extract a lease document first to generate a plain-language summary.</p>
-                            <button class="btn btn-primary" onclick="showSection('ai')">Upload Document</button>
-                        </div>
-                    </div>
-                    
-                    <div id="summary-results" class="summary-results" style="display:none;">
-                        <div class="summary-content-box">
-                            <div class="summary-intro">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                                <span>Easy-to-Understand Summary</span>
+
+                    <div class="ai-container">
+                        <div class="ai-header">
+                            <div>
+                                <span class="al-page-kicker">AI ASSISTANT</span>
+                                <h2 class="ai-header__title">Lease AI Assistant</h2>
+                                <p class="ai-header__subtitle">
+                                    Ask questions about your uploaded vehicle lease agreement and get grounded, plain-English explanations.
+                                </p>
                             </div>
-                            <div id="summary-text" class="summary-text"></div>
+                            <div class="ai-header__badges">
+                                <span id="chatStatusPill" class="ai-status-pill" aria-live="polite">
+                                    <span class="ai-status-pill__dot" aria-hidden="true"></span>
+                                    <span id="chatStatusText">Select a lease</span>
+                                </span>
+                                <span id="chatDocContext" class="ai-doc-pill">No document selected</span>
+                            </div>
                         </div>
-                    </div>
-                    
-                    <div id="summary-loading" class="summary-loading" style="display:none;">
-                        <div class="spinner"></div>
-                        <p>Generating easy-to-understand summary...</p>
-                    </div>
-                    
-                    <div class="summary-action-row">
-                        <button class="btn btn-primary" id="summary-generate-btn" onclick="generateSummary()" style="display:none;">Generate Summary</button>
-                        <button class="btn btn-outline" id="summary-regenerate-btn" onclick="generateSummary()" style="display:none;">Regenerate</button>
+
+                        <section class="chat-shell" aria-label="AI Lease Assistant conversation">
+                            <div class="chat-workspace-bar">
+                                <div class="chat-workspace-bar__identity">
+                                    <span class="chat-workspace-bar__icon" aria-hidden="true">
+                                        <svg class="al-icon" viewBox="0 0 24 24">
+                                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <strong class="chat-workspace-bar__title">AutoLease AI</strong>
+                                        <span class="chat-workspace-bar__sub">Contract-grounded Q&amp;A assistant</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="chatNoDocBanner" class="chat-no-doc-banner" style="display:flex;">
+                                <div class="chat-no-doc-banner__text">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                    <span>Upload or select a lease document first to ask questions grounded in your contract.</span>
+                                </div>
+                                <button class="al-btn al-btn--outline al-btn--sm" type="button" onclick="showSection('ai')">Go to Lease Analysis</button>
+                            </div>
+
+                            <div id="chatSuggestions" class="chat-suggestions" style="display:none;">
+                                <span class="chat-suggestions__label">Suggested Questions</span>
+                                <div class="chat-suggestions__list">
+                                    <button type="button" class="chat-suggestion-btn" onclick="useSuggestedQuestion('Explain my monthly lease payment.')">Explain my monthly lease payment.</button>
+                                    <button type="button" class="chat-suggestion-btn" onclick="useSuggestedQuestion('What are the early termination conditions?')">What are the early termination conditions?</button>
+                                    <button type="button" class="chat-suggestion-btn" onclick="useSuggestedQuestion('Are there any hidden fees in my lease?')">Are there any hidden fees in my lease?</button>
+                                    <button type="button" class="chat-suggestion-btn" onclick="useSuggestedQuestion('Explain my mileage allowance.')">Explain my mileage allowance.</button>
+                                </div>
+                            </div>
+
+                            <div id="chatBox" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Lease conversation messages">
+                                <div class="message bot-message">
+                                    <span class="chat-bubble-meta">AutoLease AI</span>
+                                    <span class="chat-bubble-body">Hi! Upload or select a lease document first, then I can answer your questions about it.</span>
+                                </div>
+                            </div>
+
+                            <div class="chat-composer">
+                                <div id="chatValidationError" class="chat-validation-error" role="alert" style="display:none;"></div>
+                                <div class="chat-input-row">
+                                    <label for="chatInput" class="al-sr-only">Ask a question about this lease</label>
+                                    <textarea
+                                        id="chatInput"
+                                        class="chat-textarea"
+                                        rows="2"
+                                        placeholder="Ask a question about your lease agreement..."
+                                        onkeydown="handleChatKeyPress(event)"
+                                    ></textarea>
+                                    <button id="chatSendBtn" class="al-btn al-btn--primary" type="button" onclick="sendChat()">Send</button>
+                                </div>
+                                <span class="chat-composer__hint">Press Enter to send, or Shift+Enter for a new line.</span>
+                            </div>
+                        </section>
                     </div>
                 </div>
-            </section>
-        </div>
 
-        <div id="section-vin" class="page-content" style="display:none;">
-            <div class="section-back-row">
-                <button class="section-back-btn" onclick="goBack()">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                    Back
-                </button>
-            </div>
-            <section class="card">
-                <div class="vin-section">
-                    <div class="vin-header">
-                        <span>VIN Verification</span>
+                <div id="section-risk" class="page-content" style="display:none;">
+                    <div class="section-back-row">
+                        <button class="section-back-btn" type="button" aria-label="Back to Dashboard" onclick="goBack()">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                            <span>Dashboard</span>
+                        </button>
                     </div>
 
-                    <div class="vin-input-row">
-                        <input
-                            id="vinInput"
-                            class="vin-input"
-                            type="text"
-                            maxlength="17"
-                            placeholder="Enter 17-character VIN"
-                            onkeypress="if(event.key === 'Enter'){ verifyVin(); }"
-                        />
-                        <button class="btn btn-primary" type="button" onclick="verifyVin()">Verify VIN</button>
-                    </div>
+                    <div class="rv-container">
+                        <div class="rv-header">
+                            <div>
+                                <span class="al-page-kicker">RISK INTELLIGENCE</span>
+                                <h2 class="rv-header__title">Lease Risk Analysis</h2>
+                                <p class="rv-header__subtitle">
+                                    AutoLease evaluates lease conditions and identifies potential financial, mileage, and contractual risks.
+                                </p>
+                            </div>
+                            <span id="riskDocContext" class="rv-doc-pill">No document selected</span>
+                        </div>
 
-                    <div id="vin-loading" class="vin-loading" style="display:none;">
-                        <div class="spinner"></div>
-                        <p>Verifying VIN...</p>
-                    </div>
+                        <section class="al-card">
+                            <div class="risk-section">
+                                <div id="risk-empty" class="risk-empty-state" style="display:flex;">
+                                    <div class="risk-empty-message">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                        <p>Upload and extract a lease document first to analyze its risk level.</p>
+                                        <button class="al-btn al-btn--primary" type="button" onclick="showSection('ai')">Upload Document</button>
+                                    </div>
+                                </div>
 
-                    <div id="vin-error" class="vin-error" style="display:none;"></div>
+                                <div id="risk-loading" class="risk-loading" style="display:none;" aria-live="polite">
+                                    <div class="al-spinner" aria-hidden="true"></div>
+                                    <p>Analyzing lease risk factors...</p>
+                                </div>
 
-                    <div id="vin-results" class="vin-results" style="display:none;">
-                        <div class="vin-result-row"><span>Make</span><strong id="vin-make">-</strong></div>
-                        <div class="vin-result-row"><span>Model</span><strong id="vin-model">-</strong></div>
-                        <div class="vin-result-row"><span>Year</span><strong id="vin-year">-</strong></div>
-                        <div class="vin-result-row"><span>Status</span><strong id="vin-status">-</strong></div>
+                                <div id="risk-results" class="risk-results" style="display:none;">
+                                    <div class="rv-risk-grid">
+                                        <!-- Left: Score Overview + Advisory -->
+                                        <div class="rv-score-card">
+                                            <div id="risk-score-badge" class="rv-score-badge risk-badge low">
+                                                <div class="rv-score-badge__top">
+                                                    <div class="rv-score-badge__num" id="risk-score-number">—</div>
+                                                    <span class="rv-score-badge__scale">Scale: 0 – 100</span>
+                                                </div>
+                                                <div class="rv-score-badge__label" id="risk-score-label">—</div>
+                                                <div class="rv-gauge-track" aria-hidden="true">
+                                                    <div id="riskScoreGaugeFill" class="rv-gauge-fill" style="width:0%"></div>
+                                                </div>
+                                            </div>
+
+                                            <div class="rv-advisory-card">
+                                                <h3 class="rv-advisory-card__title">
+                                                    <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                                                        <circle cx="12" cy="12" r="10" />
+                                                        <line x1="12" y1="8" x2="12" y2="12" />
+                                                        <line x1="12" y1="16" x2="12.01" y2="16" />
+                                                    </svg>
+                                                    Risk Summary &amp; Recommendations
+                                                </h3>
+                                                <div id="risk-score-notes" class="rv-notes-list"></div>
+                                            </div>
+
+                                            <div id="risk-missing-fields" class="al-alert al-alert--error" style="display:none;" role="status" aria-live="polite">
+                                                <div>
+                                                    <strong>Missing Information:</strong>
+                                                    <span id="risk-missing-list"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Right: Factor Breakdown -->
+                                        <div class="rv-breakdown-card">
+                                            <div class="rv-breakdown-header">
+                                                <h3>Factor Severity Breakdown</h3>
+                                                <button class="risk-toggle-btn" type="button" onclick="toggleRiskBreakdown()" aria-label="Toggle factor breakdown">
+                                                    <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                                                </button>
+                                            </div>
+                                            <div id="risk-breakdown-content" class="risk-breakdown-content" style="display:grid;">
+                                                <div class="rv-factor-item">
+                                                    <div class="rv-factor-top">
+                                                        <span class="risk-factor-name">Early Termination Fee</span>
+                                                        <span id="risk-factor-termination-severity" class="risk-severity">—</span>
+                                                    </div>
+                                                    <div class="risk-factor-value" id="risk-factor-termination-value">—</div>
+                                                    <div class="risk-factor-bar">
+                                                        <div class="risk-factor-bar-fill" id="risk-factor-termination-bar" style="width:0%"></div>
+                                                    </div>
+                                                    <div class="risk-factor-meta">
+                                                        <span id="risk-factor-termination-score">—</span>
+                                                        <span class="risk-factor-weight">Weight: 40%</span>
+                                                    </div>
+                                                    <details class="rv-factor-details">
+                                                        <summary>What this means</summary>
+                                                        <p>Early termination fees apply if you end the lease before the agreed tenure. Higher penalties increase financial lock-in risk.</p>
+                                                    </details>
+                                                </div>
+
+                                                <div class="rv-factor-item">
+                                                    <div class="rv-factor-top">
+                                                        <span class="risk-factor-name">Allowed Mileage</span>
+                                                        <span id="risk-factor-mileage-severity" class="risk-severity">—</span>
+                                                    </div>
+                                                    <div class="risk-factor-value" id="risk-factor-mileage-value">—</div>
+                                                    <div class="risk-factor-bar">
+                                                        <div class="risk-factor-bar-fill" id="risk-factor-mileage-bar" style="width:0%"></div>
+                                                    </div>
+                                                    <div class="risk-factor-meta">
+                                                        <span id="risk-factor-mileage-score">—</span>
+                                                        <span class="risk-factor-weight">Weight: 30%</span>
+                                                    </div>
+                                                    <details class="rv-factor-details">
+                                                        <summary>What this means</summary>
+                                                        <p>Annualized mileage allowance determines how far you can drive per year before per-mile overage penalties begin.</p>
+                                                    </details>
+                                                </div>
+
+                                                <div class="rv-factor-item">
+                                                    <div class="rv-factor-top">
+                                                        <span class="risk-factor-name">Excess Mileage Fee</span>
+                                                        <span id="risk-factor-excess-fee-severity" class="risk-severity">—</span>
+                                                    </div>
+                                                    <div class="risk-factor-value" id="risk-factor-excess-fee-value">—</div>
+                                                    <div class="risk-factor-bar">
+                                                        <div class="risk-factor-bar-fill" id="risk-factor-excess-fee-bar" style="width:0%"></div>
+                                                    </div>
+                                                    <div class="risk-factor-meta">
+                                                        <span id="risk-factor-excess-fee-score">—</span>
+                                                        <span class="risk-factor-weight">Weight: 20%</span>
+                                                    </div>
+                                                    <details class="rv-factor-details">
+                                                        <summary>What this means</summary>
+                                                        <p>Per-mile charge billed at lease return for every mile driven above your contract allowance.</p>
+                                                    </details>
+                                                </div>
+
+                                                <div class="rv-factor-item">
+                                                    <div class="rv-factor-top">
+                                                        <span class="risk-factor-name">Monthly Payment</span>
+                                                        <span id="risk-factor-payment-severity" class="risk-severity">—</span>
+                                                    </div>
+                                                    <div class="risk-factor-value" id="risk-factor-payment-value">—</div>
+                                                    <div class="risk-factor-bar">
+                                                        <div class="risk-factor-bar-fill" id="risk-factor-payment-bar" style="width:0%"></div>
+                                                    </div>
+                                                    <div class="risk-factor-meta">
+                                                        <span id="risk-factor-payment-score">—</span>
+                                                        <span class="risk-factor-weight">Weight: 5%</span>
+                                                    </div>
+                                                    <details class="rv-factor-details">
+                                                        <summary>What this means</summary>
+                                                        <p>Recurring monthly lease obligation evaluated for affordability risk over the lease term.</p>
+                                                    </details>
+                                                </div>
+
+                                                <div class="rv-factor-item">
+                                                    <div class="rv-factor-top">
+                                                        <span class="risk-factor-name">Interest Rate</span>
+                                                        <span id="risk-factor-interest-severity" class="risk-severity">—</span>
+                                                    </div>
+                                                    <div class="risk-factor-value" id="risk-factor-interest-value">—</div>
+                                                    <div class="risk-factor-bar">
+                                                        <div class="risk-factor-bar-fill" id="risk-factor-interest-bar" style="width:0%"></div>
+                                                    </div>
+                                                    <div class="risk-factor-meta">
+                                                        <span id="risk-factor-interest-score">—</span>
+                                                        <span class="risk-factor-weight">Weight: 5%</span>
+                                                    </div>
+                                                    <details class="rv-factor-details">
+                                                        <summary>What this means</summary>
+                                                        <p>Financing cost indicator reflected in the lease contract rate.</p>
+                                                    </details>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="risk-action-row">
+                                    <button class="al-btn al-btn--primary" id="risk-generate-btn" type="button" onclick="generateRiskScore()" style="display:none;">Generate Risk Score</button>
+                                    <button class="al-btn al-btn--outline" id="risk-regenerate-btn" type="button" onclick="generateRiskScore()" style="display:none;">Re-analyze Risk</button>
+                                </div>
+                            </div>
+                        </section>
                     </div>
                 </div>
-            </section>
-        </div>
 
-        <div id="section-history" class="page-content" style="display:none;">
-            <div class="section-back-row">
-                <button class="section-back-btn" onclick="goBack()">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                    Back
-                </button>
-            </div>
-            <section class="card">
-                <div class="history-section">
-                    <div class="history-header">
-                        <span>Saved Lease Documents</span>
-                        <button class="btn btn-outline history-refresh-btn" type="button" onclick="loadDocumentHistory()">Refresh</button>
+                <div id="section-summary" class="page-content" style="display:none;">
+                    <div class="section-back-row">
+                        <button class="section-back-btn" type="button" aria-label="Back to Dashboard" onclick="goBack()">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                            <span>Dashboard</span>
+                        </button>
                     </div>
 
-                    <div id="history-loading" class="history-loading" style="display:none;">
-                        <div class="spinner"></div>
-                        <p>Loading document history...</p>
+                    <div class="ai-container">
+                        <div class="ai-header">
+                            <div>
+                                <span class="al-page-kicker">CONTRACT INTELLIGENCE</span>
+                                <h2 class="ai-header__title">AI Contract Summary</h2>
+                                <p class="ai-header__subtitle">
+                                    Convert complex vehicle lease agreements into a clear, structured summary you can review and share.
+                                </p>
+                            </div>
+                            <div class="ai-header__badges">
+                                <span id="summaryDocContext" class="ai-doc-pill">No document selected</span>
+                            </div>
+                        </div>
+
+                        <section class="al-card">
+                            <div class="summary-section">
+                                <div id="summary-empty" class="summary-empty-state" style="display:flex;">
+                                    <div class="summary-empty-message">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                                        <p>Upload and extract a lease document first to generate a plain-language summary.</p>
+                                        <button class="al-btn al-btn--primary" type="button" onclick="showSection('ai')">Upload Document</button>
+                                    </div>
+                                </div>
+
+                                <div id="summary-loading" class="summary-loading" role="status" aria-live="polite" style="display:none;">
+                                    <div class="spinner"></div>
+                                    <p>Generating structured contract summary...</p>
+                                </div>
+
+                                <div id="summaryStatusBanner" class="summary-status-banner" role="status" aria-live="polite" style="display:none;"></div>
+
+                                <div id="summary-results" class="summary-results" style="display:none;">
+                                    <div class="summary-content-box">
+                                        <div class="summary-intro">
+                                            <span class="summary-intro__left">
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                                <span>Plain-Language Lease Summary</span>
+                                            </span>
+                                        </div>
+                                        <div id="summary-text" class="summary-text"></div>
+                                        <div class="summary-disclaimer">
+                                            AI-generated summary for informational purposes. Always refer to your original lease agreement for the complete contractual terms.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="summary-action-row">
+                                    <button class="al-btn al-btn--primary" id="summary-generate-btn" type="button" onclick="generateSummary()" style="display:none;">Generate Contract Summary</button>
+                                    <button class="al-btn al-btn--primary" id="summary-regenerate-btn" type="button" onclick="generateSummary()" style="display:none;">Generate Again</button>
+                                    <button class="al-btn al-btn--outline" id="summary-copy-btn" type="button" onclick="copySummary()" style="display:none;">Copy Summary</button>
+                                    <button class="al-btn al-btn--ghost" id="summary-back-btn" type="button" onclick="showSection('ai')">Return to Document Analysis</button>
+                                </div>
+                            </div>
+                        </section>
                     </div>
-
-                    <div id="history-error" class="history-error" style="display:none;"></div>
-
-                    <div id="history-empty" class="history-empty-state" style="display:none;">
-                        <p>No lease documents uploaded yet. Upload a PDF or image to get started.</p>
-                        <button class="btn btn-primary" type="button" onclick="showSection('ai')">Upload Document</button>
-                    </div>
-
-                    <div id="history-list" class="history-list" style="display:none;"></div>
                 </div>
-            </section>
+
+                <div id="section-vin" class="page-content" style="display:none;">
+                    <div class="section-back-row">
+                        <button class="section-back-btn" type="button" aria-label="Back to Dashboard" onclick="goBack()">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                            <span>Dashboard</span>
+                        </button>
+                    </div>
+
+                    <div class="rv-container">
+                        <div class="rv-header">
+                            <div>
+                                <h2 class="rv-header__title">Vehicle Identification Verification</h2>
+                                <p class="rv-header__subtitle">
+                                    Verify your vehicle identification number and review the vehicle information returned by the NHTSA verification service.
+                                </p>
+                            </div>
+                        </div>
+
+                        <section class="al-card">
+                            <div class="rv-vin-form">
+                                <div class="rv-vin-label-row">
+                                    <label class="al-label" for="vinInput">17-Character VIN</label>
+                                    <span id="vinCharCount" class="rv-vin-count">0 / 17</span>
+                                </div>
+
+                                <div class="rv-vin-controls">
+                                    <input
+                                        id="vinInput"
+                                        class="al-input rv-vin-input"
+                                        type="text"
+                                        maxlength="17"
+                                        placeholder="Example: 1HGCV1F30MA000123"
+                                        oninput="updateVinCharCount()"
+                                        onkeypress="if(event.key === 'Enter'){ verifyVin(); }"
+                                    />
+                                    <button id="vinVerifyBtn" class="al-btn al-btn--primary" type="button" onclick="verifyVin()">Verify VIN</button>
+                                    <button id="vinClearBtn" class="al-btn al-btn--outline" type="button" onclick="clearVinInput()">Clear</button>
+                                </div>
+
+                                <p class="rv-vin-helper">
+                                    Standard 17-character alphanumeric VIN (excludes letters I, O, and Q).
+                                </p>
+
+                                <div id="vinLeaseHint" class="rv-vin-lease-hint" style="display:none;">
+                                    <span>Extracted VIN from selected lease: <code id="vinLeaseExtractedValue"></code></span>
+                                    <button class="al-btn al-btn--outline" type="button" onclick="useExtractedVin()">Use Extracted VIN</button>
+                                </div>
+
+                                <div id="vin-loading" class="vin-loading" style="display:none;" aria-live="polite">
+                                    <div class="al-spinner" aria-hidden="true"></div>
+                                    <p>Verifying VIN against NHTSA database...</p>
+                                </div>
+
+                                <div id="vin-error" class="al-alert al-alert--error" style="display:none;" role="alert" aria-live="polite"></div>
+
+                                <div id="vinResultBanner" class="al-alert al-alert--success" style="display:none;" role="status" aria-live="polite"></div>
+
+                                <div id="vinLeaseComparison" class="al-alert al-alert--info" style="display:none;" role="status" aria-live="polite"></div>
+
+                                <div id="vin-results" class="rv-vin-grid" style="display:none;">
+                                    <div class="rv-vin-stat">
+                                        <span class="rv-vin-stat__label">VIN</span>
+                                        <strong id="vinVerifiedValue" class="rv-vin-stat__value rv-vin-stat__value--mono">-</strong>
+                                    </div>
+                                    <div class="rv-vin-stat">
+                                        <span class="rv-vin-stat__label">Make</span>
+                                        <strong id="vin-make" class="rv-vin-stat__value">-</strong>
+                                    </div>
+                                    <div class="rv-vin-stat">
+                                        <span class="rv-vin-stat__label">Model</span>
+                                        <strong id="vin-model" class="rv-vin-stat__value">-</strong>
+                                    </div>
+                                    <div class="rv-vin-stat">
+                                        <span class="rv-vin-stat__label">Model Year</span>
+                                        <strong id="vin-year" class="rv-vin-stat__value">-</strong>
+                                    </div>
+                                    <div class="rv-vin-stat">
+                                        <span class="rv-vin-stat__label">Status</span>
+                                        <strong id="vin-status" class="rv-vin-stat__value">-</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <div id="section-history" class="page-content" style="display:none;">
+                    <div class="section-back-row">
+                        <button class="section-back-btn" type="button" aria-label="Back to Dashboard" onclick="goBack()">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                            <span>Dashboard</span>
+                        </button>
+                    </div>
+
+                    <div class="dh-container">
+                        <div class="dh-header">
+                            <div>
+                                <h2 class="dh-header__title">Document History</h2>
+                                <p class="dh-header__subtitle">
+                                    Manage your uploaded lease documents and revisit previous AI analyses.
+                                </p>
+                            </div>
+                            <div class="dh-header__actions">
+                                <button class="al-btn al-btn--outline" type="button" onclick="loadDocumentHistory()">Refresh</button>
+                                <button class="al-btn al-btn--primary" type="button" onclick="showSection('ai')">Upload New Document</button>
+                            </div>
+                        </div>
+
+                        <div class="dh-stats-grid" aria-label="Document summary statistics">
+                            <div class="dh-stat-card">
+                                <span class="dh-stat-card__label">Total Documents</span>
+                                <span id="dhStatTotal" class="dh-stat-card__value">0</span>
+                            </div>
+                            <div class="dh-stat-card">
+                                <span class="dh-stat-card__label">Completed Analyses</span>
+                                <span id="dhStatCompleted" class="dh-stat-card__value">0</span>
+                            </div>
+                            <div class="dh-stat-card">
+                                <span class="dh-stat-card__label">PDF Documents</span>
+                                <span id="dhStatPdf" class="dh-stat-card__value">0</span>
+                            </div>
+                            <div class="dh-stat-card">
+                                <span class="dh-stat-card__label">Image Documents</span>
+                                <span id="dhStatImages" class="dh-stat-card__value">0</span>
+                            </div>
+                        </div>
+
+                        <section class="al-card">
+                            <div class="dh-toolbar">
+                                <div class="dh-search-wrap">
+                                    <svg class="dh-search-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <label for="historySearchInput" class="al-sr-only">Search documents by filename</label>
+                                    <input
+                                        id="historySearchInput"
+                                        class="dh-search-input"
+                                        type="search"
+                                        placeholder="Search by filename..."
+                                    />
+                                    <button id="historySearchClearBtn" class="dh-search-clear" type="button" onclick="clearHistoryFilters()" style="display:none;">Clear</button>
+                                </div>
+
+                                <div class="dh-filters" role="group" aria-label="Filter documents by analysis status">
+                                    <button type="button" class="dh-filter-btn is-active" data-history-filter="all" onclick="setHistoryFilter('all')">All</button>
+                                    <button type="button" class="dh-filter-btn" data-history-filter="success" onclick="setHistoryFilter('success')">Completed</button>
+                                    <button type="button" class="dh-filter-btn" data-history-filter="partial" onclick="setHistoryFilter('partial')">Partial</button>
+                                    <button type="button" class="dh-filter-btn" data-history-filter="failed" onclick="setHistoryFilter('failed')">Empty / Failed</button>
+                                </div>
+                            </div>
+
+                            <div id="historyStatusBanner" class="dh-status-banner" role="status" aria-live="polite" style="display:none;"></div>
+
+                            <div id="history-loading" class="dh-skeleton-list" role="status" aria-live="polite" style="display:none;">
+                                <div class="dh-skeleton-row"></div>
+                                <div class="dh-skeleton-row"></div>
+                                <div class="dh-skeleton-row"></div>
+                                <p class="dh-loading-caption">Loading document history...</p>
+                            </div>
+
+                            <div id="history-error" class="dh-error-box" role="alert" style="display:none;"></div>
+
+                            <div id="history-empty" class="dh-state-box" style="display:none;">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                <p class="dh-state-box__title">No documents uploaded yet.</p>
+                                <p class="dh-state-box__desc">Upload a lease PDF or image to extract terms, evaluate risk, and ask AI questions.</p>
+                                <button class="al-btn al-btn--primary" type="button" onclick="showSection('ai')">Upload Your First Document</button>
+                            </div>
+
+                            <div id="history-no-results" class="dh-state-box" style="display:none;">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                <p class="dh-state-box__title">No documents match your search.</p>
+                                <p class="dh-state-box__desc">Try another filename or clear the active status filter.</p>
+                                <button class="al-btn al-btn--outline" type="button" onclick="clearHistoryFilters()">Clear Search &amp; Filters</button>
+                            </div>
+
+                            <div id="history-list" style="display:none;"></div>
+                        </section>
+                    </div>
+                </div>
+            </main>
         </div>
     </div>
 
-    <script src="script.js?v=20261219-hardening-1"></script>
+    <!-- Delete Document Confirmation Modal -->
+    <div id="deleteDocModal" class="dh-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" style="display:none;" onclick="if (event.target === this) closeDeleteModal()">
+        <div class="dh-modal">
+            <div class="dh-modal__header">
+                <span class="dh-modal__icon" aria-hidden="true">
+                    <svg class="al-icon" viewBox="0 0 24 24">
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        <line x1="10" y1="11" x2="10" y2="17" />
+                        <line x1="14" y1="11" x2="14" y2="17" />
+                    </svg>
+                </span>
+                <h3 id="deleteModalTitle" class="dh-modal__title">Delete this document?</h3>
+            </div>
+            <div id="deleteModalFilename" class="dh-modal__filename"></div>
+            <p class="dh-modal__body">
+                Are you sure you want to permanently delete this document? Its stored file and associated analysis data may also be removed. This action cannot be undone.
+            </p>
+            <div id="deleteModalError" class="dh-modal__error" role="alert" style="display:none;"></div>
+            <div class="dh-modal__actions">
+                <button id="deleteModalCancelBtn" class="al-btn al-btn--outline" type="button" onclick="closeDeleteModal()">Cancel</button>
+                <button id="deleteModalConfirmBtn" class="al-btn al-btn--danger" type="button" onclick="confirmDeleteDocument()">Delete Document</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=20261223-p49"></script>
 </body>
 </html>

@@ -3,8 +3,8 @@ Modular document extraction service for AutoLease.
 
 Extraction strategy (local, free, open-source, hardware-aware):
 1. Validate file size, extension, declared MIME type, and actual magic bytes.
-2. For images: run EasyOCR (with real confidence scores) and retry with OpenCV
-   preprocessing if extracted text is sparse.
+2. For images: run RapidOCR (ONNX Runtime CPU, with real confidence scores) and
+   retry with OpenCV preprocessing if extracted text is sparse.
 3. For PDFs:
    - Optionally use Docling when explicitly enabled and installed
      (ENABLE_DOCLING=true) for rich headings/paragraphs/table structure.
@@ -15,7 +15,7 @@ Extraction strategy (local, free, open-source, hardware-aware):
    tables, extraction methods, warnings, and errors.
 
 Designed for 16 GB RAM / 4 GB VRAM laptops:
-- Loads at most one OCR reader lazily (CPU by default).
+- Loads at most one RapidOCR reader lazily (ONNX Runtime CPUExecutionProvider).
 - Renders scanned PDF pages one at a time and frees image buffers immediately.
 - Never logs full document contents or secrets.
 """
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import logging
 import os
-import tempfile
+import time
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Callable, List, Literal, Optional, Sequence, Tuple
@@ -57,7 +57,7 @@ SUPPORTED_IMAGE_MIME_TYPES = {
 }
 SUPPORTED_MIME_TYPES = SUPPORTED_PDF_MIME_TYPES | SUPPORTED_IMAGE_MIME_TYPES
 
-# Singleton lazy EasyOCR reader (avoid loading multiple heavy models at once)
+# Singleton lazy RapidOCR reader (avoid loading multiple models at once)
 _ocr_reader: Any = None
 
 
@@ -119,7 +119,7 @@ class StructuredSection(BaseModel):
 class PageExtraction(BaseModel):
     page_number: int
     text: str = ""
-    method: Literal["pymupdf", "pypdf", "docling", "easyocr", "none"] = "none"
+    method: Literal["pymupdf", "pypdf", "docling", "rapidocr", "none"] = "none"
     char_count: int = 0
     ocr_applied: bool = False
     # Only populated when the OCR engine actually provides confidence values.
@@ -250,19 +250,18 @@ def validate_document_upload(
 # ---------------------------------------------------------------------------
 
 def _get_ocr_reader() -> Any:
-    """Lazily initialize a single EasyOCR reader (CPU by default)."""
+    """Lazily initialize a single RapidOCR reader using ONNX Runtime CPUExecutionProvider."""
     global _ocr_reader
     if _ocr_reader is None:
-        import easyocr
+        from rapidocr import RapidOCR
 
-        languages = [
-            lang.strip()
-            for lang in os.getenv("EASYOCR_LANGUAGES", "en").split(",")
-            if lang.strip()
-        ]
-        use_gpu = os.getenv("EASYOCR_USE_GPU", "false").strip().lower() == "true"
-        logger.info("Initializing EasyOCR reader (languages=%s, gpu=%s)", languages or ["en"], use_gpu)
-        _ocr_reader = easyocr.Reader(languages or ["en"], gpu=use_gpu)
+        t0 = time.perf_counter()
+        _ocr_reader = RapidOCR()
+        init_sec = time.perf_counter() - t0
+        logger.info(
+            "OCR engine initialized (engine=rapidocr, backend=onnxruntime, provider=CPUExecutionProvider, init_sec=%.3f)",
+            init_sec,
+        )
     return _ocr_reader
 
 
@@ -311,23 +310,36 @@ def preprocess_image_for_ocr(image_bytes: bytes) -> Optional[Any]:
         return None
 
 
-def _parse_easyocr_output(raw_results: Sequence[Any]) -> Tuple[str, Optional[float]]:
+def _parse_rapidocr_output(raw_results: Any) -> Tuple[str, Optional[float]]:
     """
-    Convert EasyOCR detail=1 results (bbox, text, confidence) into combined text
-    and mean confidence. Never invents confidence values if absent.
+    Convert RapidOCR RapidOCROutput (.txts, .scores, .boxes) or sequence results
+    into combined text and mean confidence. Never invents confidence values.
     """
+    if raw_results is None:
+        return "", None
+
     fragments: List[str] = []
     confidences: List[float] = []
 
-    for item in raw_results:
-        if isinstance(item, (list, tuple)) and len(item) >= 2:
-            text_part = str(item[1]).strip()
+    txts = getattr(raw_results, "txts", None)
+    if txts is not None:
+        scores = getattr(raw_results, "scores", None) or []
+        for idx, item in enumerate(txts):
+            text_part = str(item).strip()
             if text_part:
                 fragments.append(text_part)
-            if len(item) >= 3 and isinstance(item[2], (int, float)):
-                confidences.append(float(item[2]))
-        elif isinstance(item, str) and item.strip():
-            fragments.append(item.strip())
+            if idx < len(scores) and isinstance(scores[idx], (int, float)):
+                confidences.append(float(scores[idx]))
+    elif isinstance(raw_results, (list, tuple)):
+        for item in raw_results:
+            if isinstance(item, (list, tuple)) and len(item) >= 2:
+                text_part = str(item[1]).strip()
+                if text_part:
+                    fragments.append(text_part)
+                if len(item) >= 3 and isinstance(item[2], (int, float)):
+                    confidences.append(float(item[2]))
+            elif isinstance(item, str) and item.strip():
+                fragments.append(item.strip())
 
     combined = "\n".join(fragments).strip()
     mean_conf = round(sum(confidences) / len(confidences), 4) if confidences else None
@@ -341,44 +353,53 @@ def run_ocr_on_image_bytes(
     enable_preprocessing_retry: bool = True,
 ) -> Tuple[str, Optional[float], List[str]]:
     """
-    Run EasyOCR on image bytes, with optional OpenCV preprocessing retry when
+    Run RapidOCR on image bytes, with optional OpenCV preprocessing retry when
     the first pass produces sparse text.
     """
     warnings: List[str] = []
-    suffix = Path(filename or "upload.png").suffix.lower()
-    if suffix not in SUPPORTED_IMAGE_EXTENSIONS:
-        suffix = ".png"
-
     reader_factory = ocr_reader_fn or _get_ocr_reader
     reader = reader_factory()
 
-    temp_path: Optional[str] = None
+    total_start = time.perf_counter()
+    preproc_sec = 0.0
+    infer_sec = 0.0
+    text = ""
+    confidence: Optional[float] = None
+
     try:
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
-            temp_file.write(image_bytes)
-            temp_path = temp_file.name
+        t_infer = time.perf_counter()
+        raw = reader(image_bytes)
+        infer_sec += time.perf_counter() - t_infer
+        text, confidence = _parse_rapidocr_output(raw)
+    except Exception as exc:
+        logger.warning("RapidOCR inference failed on raw image: %s", type(exc).__name__)
+        warnings.append("OCR failed on raw image.")
 
-        raw = reader.readtext(temp_path, detail=1, paragraph=False)
-        text, confidence = _parse_easyocr_output(raw)
-    finally:
-        if temp_path and os.path.exists(temp_path):
-            try:
-                os.unlink(temp_path)
-            except OSError:
-                logger.warning("Could not delete temporary OCR file.")
-
-    # Retry with OpenCV preprocessing if text is sparse
+    # Retry with OpenCV preprocessing if text is sparse or first pass failed
     if enable_preprocessing_retry and len(text.strip()) < DEFAULT_IMAGE_MIN_TEXT_CHARS:
+        t_pre = time.perf_counter()
         processed = preprocess_image_for_ocr(image_bytes)
+        preproc_sec += time.perf_counter() - t_pre
         if processed is not None:
             try:
-                raw_retry = reader.readtext(processed, detail=1, paragraph=False)
-                retry_text, retry_conf = _parse_easyocr_output(raw_retry)
+                t_infer2 = time.perf_counter()
+                raw_retry = reader(processed)
+                infer_sec += time.perf_counter() - t_infer2
+                retry_text, retry_conf = _parse_rapidocr_output(raw_retry)
                 if len(retry_text.strip()) > len(text.strip()):
                     text, confidence = retry_text, retry_conf
                     warnings.append("OpenCV preprocessing was applied to improve OCR output.")
             except Exception as exc:
-                logger.warning("OCR retry after preprocessing failed: %s", type(exc).__name__)
+                logger.warning("RapidOCR retry after preprocessing failed: %s", type(exc).__name__)
+
+    total_sec = time.perf_counter() - total_start
+    logger.info(
+        "OCR timing (engine=rapidocr, preproc_sec=%.4f, infer_sec=%.4f, total_sec=%.4f, chars=%d)",
+        preproc_sec,
+        infer_sec,
+        total_sec,
+        len(text),
+    )
 
     return text, confidence, warnings
 
@@ -586,7 +607,7 @@ def _extract_pdf_with_pymupdf(
             page_tables: List[ExtractedTable] = []
             ocr_applied = False
             ocr_confidence: Optional[float] = None
-            method: Literal["pymupdf", "easyocr", "none"] = "pymupdf"
+            method: Literal["pymupdf", "rapidocr", "none"] = "pymupdf"
 
             if len(page_text) >= min_chars:
                 used_text = True
@@ -611,7 +632,7 @@ def _extract_pdf_with_pymupdf(
                         # Keep whichever result is richer if there was a small snippet
                         if len(ocr_text.strip()) >= len(page_text):
                             page_text = ocr_text.strip()
-                            method = "easyocr"
+                            method = "rapidocr"
                         else:
                             used_text = True
                         ocr_applied = True
@@ -650,9 +671,9 @@ def _extract_pdf_with_pymupdf(
         ).strip()
 
         if used_text and used_ocr:
-            extraction_method = "pymupdf+easyocr"
+            extraction_method = "pymupdf+rapidocr"
         elif used_ocr:
-            extraction_method = "easyocr"
+            extraction_method = "rapidocr"
         else:
             extraction_method = "pymupdf"
 
@@ -790,7 +811,7 @@ def extract_document(
             filename=safe_name,
             ocr_reader_fn=ocr_reader_fn,
         )
-        method_label = "easyocr+opencv" if any("OpenCV" in w for w in warnings) else "easyocr"
+        method_label = "rapidocr+opencv" if any("OpenCV" in w for w in warnings) else "rapidocr"
         status: Literal["success", "partial", "empty", "error"] = "success" if text.strip() else "empty"
         if status == "empty":
             warnings.append("No readable text was detected in the image.")
@@ -798,7 +819,7 @@ def extract_document(
         page = PageExtraction(
             page_number=1,
             text=text,
-            method="easyocr" if text.strip() else "none",
+            method="rapidocr" if text.strip() else "none",
             char_count=len(text),
             ocr_applied=True,
             ocr_confidence=confidence,
@@ -841,7 +862,7 @@ def extract_document(
             )
             return docling_result
 
-    # Primary PDF path: PyMuPDF (with per-page EasyOCR fallback for scanned pages)
+    # Primary PDF path: PyMuPDF (with per-page RapidOCR fallback for scanned pages)
     try:
         import pymupdf  # noqa: F401
         has_pymupdf = True

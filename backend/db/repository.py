@@ -4,7 +4,10 @@ Transaction-safe repository functions for AutoLease database operations.
 
 from __future__ import annotations
 
+import logging
+import os
 import uuid
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from sqlalchemy import desc, select
@@ -187,3 +190,65 @@ def get_latest_risk_report(
         )
     stmt = stmt.order_by(desc(RiskReport.created_at)).limit(1)
     return db.scalars(stmt).first()
+
+
+def _safe_remove_managed_file(file_ref: Optional[str], storage_dir: Optional[Path]) -> bool:
+    """
+    Safely delete a stored file only if it resolves inside `storage_dir`.
+    Prevents path traversal and ignores missing files safely.
+    """
+    if not file_ref or storage_dir is None:
+        return False
+    try:
+        base_dir = Path(storage_dir).resolve(strict=False)
+        candidate = (base_dir / file_ref).resolve(strict=False)
+        candidate.relative_to(base_dir)
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+    if not candidate.exists() or not candidate.is_file():
+        return False
+    try:
+        candidate.unlink()
+        return True
+    except OSError as exc:
+        logging.getLogger(__name__).warning("Failed to remove managed document file: %s", type(exc).__name__)
+        return False
+
+
+def delete_document_by_id(
+    db: Session,
+    *,
+    document_id: uuid.UUID,
+    user_id: uuid.UUID,
+    storage_dir: Optional[Path] = None,
+) -> Optional[bool]:
+    """
+    Delete a Document owned by user_id (cascading Extraction, DocumentPage, and RiskReport)
+    and safely remove any managed storage file if present.
+
+    Returns:
+        True if deleted, None if document not found / not owned by user_id.
+    """
+    doc = get_document_by_id(db, document_id, user_id=user_id)
+    if doc is None:
+        return None
+
+    stored_path = getattr(doc, "file_path", None)
+    managed_root = storage_dir
+    if managed_root is None:
+        env_dir = os.getenv("UPLOAD_STORAGE_DIR", "").strip()
+        if env_dir:
+            managed_root = Path(env_dir)
+
+    try:
+        db.delete(doc)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    if stored_path and managed_root is not None:
+        _safe_remove_managed_file(str(stored_path), managed_root)
+
+    return True

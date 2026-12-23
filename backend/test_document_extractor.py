@@ -61,17 +61,20 @@ def _make_png_bytes(text: str = "Lease Test") -> bytes:
 
 
 class FakeOCRReader:
-    """Deterministic fake EasyOCR reader returning (bbox, text, confidence) tuples."""
+    """Deterministic fake RapidOCR callable returning RapidOCROutput-like objects or tuples."""
 
-    def __init__(self, responses: list[list[tuple]]):
+    def __init__(self, responses: list[object]):
         self._responses = list(responses)
         self.call_count = 0
 
-    def readtext(self, _source, detail=1, paragraph=False):
+    def __call__(self, _source):
         self.call_count += 1
         if not self._responses:
-            return []
-        return self._responses.pop(0)
+            return SimpleNamespace(txts=None, scores=None)
+        nxt = self._responses.pop(0)
+        if isinstance(nxt, Exception):
+            raise nxt
+        return nxt
 
 
 # ---------------------------------------------------------------------------
@@ -168,14 +171,14 @@ def test_scanned_pdf_triggers_ocr_and_reports_real_confidence():
     )
 
     assert result.status == "success"
-    assert result.extraction_method == "easyocr"
+    assert result.extraction_method == "rapidocr"
     assert result.pages[0].ocr_applied is True
     assert result.pages[0].ocr_confidence == 0.92
     assert "Scanned Lease Agreement" in result.extracted_text
     assert fake_reader.call_count == 1
 
 
-def test_mixed_pdf_uses_pymupdf_and_easyocr():
+def test_mixed_pdf_uses_pymupdf_and_rapidocr():
     pdf_bytes = _make_text_pdf([
         "Page one has plenty of embedded selectable text for the car lease contract.",
         "",  # Simulated scanned second page
@@ -193,10 +196,10 @@ def test_mixed_pdf_uses_pymupdf_and_easyocr():
 
     assert result.status == "success"
     assert result.page_count == 2
-    assert result.extraction_method == "pymupdf+easyocr"
+    assert result.extraction_method == "pymupdf+rapidocr"
     assert result.pages[0].method == "pymupdf"
     assert result.pages[0].ocr_applied is False
-    assert result.pages[1].method == "easyocr"
+    assert result.pages[1].method == "rapidocr"
     assert result.pages[1].ocr_applied is True
     assert result.pages[1].ocr_confidence == 0.87
 
@@ -253,7 +256,7 @@ def test_image_ocr_reports_real_confidence_only():
     assert result.status == "success"
     assert result.file_type == "image"
     assert result.page_count == 1
-    assert result.extraction_method == "easyocr"
+    assert result.extraction_method == "rapidocr"
     assert result.pages[0].ocr_applied is True
     assert result.pages[0].ocr_confidence == 0.85
 
@@ -289,7 +292,7 @@ def test_image_ocr_retries_with_opencv_when_sparse():
     )
 
     assert result.status == "success"
-    assert result.extraction_method == "easyocr+opencv"
+    assert result.extraction_method == "rapidocr+opencv"
     assert "Monthly Payment" in result.extracted_text
     assert result.pages[0].ocr_confidence == 0.88
     assert fake_reader.call_count == 2
@@ -462,3 +465,57 @@ def test_api_extract_lease_preserves_response_contract(tmp_path):
     assert body["extraction"]["file_type"] == "pdf"
     assert body["extraction"]["page_count"] == 1
     assert body["extraction"]["extraction_method"] == "pymupdf"
+
+
+def test_rapidocr_singleton_reused_across_requests():
+    from services import document_extractor as de
+
+    de._ocr_reader = None
+    r1 = de._get_ocr_reader()
+    r2 = de._get_ocr_reader()
+    assert r1 is r2
+
+
+def test_rapidocr_exception_handled_safely():
+    png_bytes = _make_png_bytes("Error test")
+    failing_reader = FakeOCRReader([RuntimeError("Simulated OCR crash"), RuntimeError("Retry crash")])
+    result = extract_document(
+        png_bytes,
+        "err.png",
+        "image/png",
+        ocr_reader_fn=lambda: failing_reader,
+    )
+    assert result.status == "empty"
+    assert result.extracted_text == ""
+    assert any("OCR failed" in w for w in result.warnings)
+
+
+def test_rapidocr_real_synthetic_lease_image_extraction():
+    from io import BytesIO
+    import os
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", (900, 420), "white")
+    draw = ImageDraw.Draw(img)
+    font_path = "C:\\Windows\\Fonts\\arial.ttf"
+    font = ImageFont.truetype(font_path, 26) if os.path.exists(font_path) else ImageFont.load_default()
+    lines = [
+        "VEHICLE LEASE AGREEMENT",
+        "VIN: 1HGBH41JXMN109186",
+        "Monthly Payment: $389.00/month",
+        "Lease Term: 36 months",
+    ]
+    y = 40
+    for ln in lines:
+        draw.text((40, y), ln, fill="black", font=font)
+        y += 70
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+
+    result = extract_document(buf.getvalue(), "synthetic_lease.png", "image/png")
+    assert result.status == "success"
+    assert result.extraction_method in {"rapidocr", "rapidocr+opencv"}
+    assert "1HGBH41JXMN109186" in result.extracted_text
+    assert "$389.00" in result.extracted_text
+    assert "36 months" in result.extracted_text
+    assert result.pages[0].ocr_confidence is not None

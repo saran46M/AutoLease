@@ -22,6 +22,7 @@ from db.database import get_db
 from db.models import User
 from db.repository import (
     create_document_with_extraction,
+    delete_document_by_id,
     get_document_by_id,
     get_extraction_by_document_id,
     get_latest_document,
@@ -57,16 +58,17 @@ from services.document_extractor import (
     extract_document,
     get_max_upload_bytes,
 )
+from services.ai_provider import invoke_ai_completion, map_error_to_http_status
 from services.lease_extractor import _get_model_name, extract_lease_data
-
-# Load environment variables
-load_dotenv()
-
-# Initialize FastAPI app
-app = FastAPI(title="Lease Extractor API")
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
+
+# Load backend/.env explicitly with override=True so stale OS env vars do not shadow .env
+load_dotenv(BASE_DIR / ".env", override=True)
+
+# Initialize FastAPI app
+app = FastAPI(title="Lease Extractor API")
 
 # Enable CORS with explicit origins so HTTP-only credentialed cookies work safely.
 _default_origins = "http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8080,http://localhost:8080"
@@ -442,14 +444,7 @@ async def extract_lease(
     )
 
     if llm_result.status != "success" or llm_result.data is None or llm_result.lease is None:
-        status_code_map = {
-            "timeout": 504,
-            "rate_limit": 429,
-            "invalid_json": 502,
-            "api_error": 502,
-            "empty_document": 422,
-        }
-        status_code = status_code_map.get(llm_result.error_type or "", 502)
+        status_code = map_error_to_http_status(llm_result.error_type)
         payload = {
             "status": "error",
             "message": llm_result.error_message or "Error extracting lease data",
@@ -505,6 +500,41 @@ async def extract_lease(
     }
 
 
+def build_chat_prompt(
+    question: str,
+    document_label: str,
+    document_name: str,
+    structured_data: Any,
+    extracted_text: str,
+) -> str:
+    """Build a conversational, document-grounded prompt for /ask/."""
+    return f"""You are an expert AI assistant specialized in car lease agreements.
+
+The user has uploaded a car lease {document_label} ({document_name}).
+
+Extracted structured lease data (JSON):
+{json.dumps(structured_data, indent=4)}
+
+Full extracted document text:
+{extracted_text}
+
+Instructions:
+1. Understand natural, short, informal, or grammatically imperfect questions (for example: "can i consider this car", "is this a good deal", "should i sign this", "what are the risks", "any hidden charge"). Never reject a question as incomplete just because it is short or conversational.
+2. Base all factual claims ONLY on the structured JSON and document text provided above. Never invent vehicle prices, condition, ratings, or missing contract terms.
+3. For evaluative or decision questions (such as whether to consider the car or lease):
+   - Acknowledge the user's question directly.
+   - Evaluate the available lease terms (monthly payment, down payment, tenure, mileage allowance, excess mileage fee, early termination fee, interest rate, acquisition/disposition fees, insurance/maintenance).
+   - Use clear Markdown headings such as **Positive factors**, **Things to consider**, **Information still needed** (for external factors not in a lease, such as vehicle condition, service/accident history, and market price), and **My assessment**.
+4. For specific factual questions, check the structured JSON first and then the full document text.
+5. If some information is missing from the document, answer whatever can be answered from the available context, clearly state what is missing, and ask at most one helpful follow-up question only when necessary.
+6. Only if the user's message is genuinely unintelligible (such as random characters), politely ask what they would like to know about the lease.
+7. Format responses cleanly with Markdown headings, bold labels, and bullet points.
+
+User Question:
+{question}
+"""
+
+
 @app.post("/ask/")
 async def ask_question(
     question: str = Body(...),
@@ -529,48 +559,32 @@ async def ask_question(
 
     document_label = describe_source(doc.file_type)
     document_name = doc.filename or "uploaded document"
+    prompt = build_chat_prompt(
+        question=question,
+        document_label=document_label,
+        document_name=document_name,
+        structured_data=doc.extraction.structured_data,
+        extracted_text=doc.extraction.extracted_text,
+    )
 
-    prompt = f"""
-You are an expert AI assistant specialized in car lease agreements.
-
-The user has uploaded a car lease {document_label} ({document_name}). Here is the extracted structured data (JSON):
-
-{json.dumps(doc.extraction.structured_data, indent=4)}
-
-Here is the full text of the document:
-
-{doc.extraction.extracted_text}
-
-Your job is to answer any questions the user asks about this lease agreement. 
-
-Rules:
-1. Always base your answers ONLY on the JSON and PDF text provided.
-2. If the information is in the structured JSON, use that first.
-3. If not in JSON, check the full PDF text for the answer.
-4. If the information is not present anywhere, reply exactly: "Information not found in the document."
-5. Keep answers clear, concise, and user-friendly.
-
-User Question:
-{question}
-"""
-
-    try:
-        response = await run_in_threadpool(
-            lambda: client.chat.completions.create(
-                model=_get_model_name(),
-                messages=[
-                    {"role": "system", "content": "You are a legal document assistant."},
-                    {"role": "user", "content": prompt}
-                ],
-                temperature=0
-            )
+    ai_res = await run_in_threadpool(
+        invoke_ai_completion,
+        client,
+        [
+            {"role": "system", "content": "You are a helpful, accurate automotive lease analysis assistant."},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.2,
+    )
+    if ai_res.status != "success":
+        return JSONResponse(
+            status_code=map_error_to_http_status(ai_res.error_type),
+            content={
+                "status": "error",
+                "message": ai_res.error_message or "Unable to answer question right now.",
+            },
         )
-
-        answer = response.choices[0].message.content
-        return {"status": "success", "document_id": str(doc.id), "answer": answer}
-    
-    except Exception as e:
-        return {"status": "error", "message": f"Error answering question: {str(e)}"}
+    return {"status": "success", "document_id": str(doc.id), "answer": ai_res.content}
 
 
 @app.post("/generate-summary/")
@@ -621,32 +635,34 @@ Lease Document:
 {doc.extraction.extracted_text}
 """
     
-    try:
-        response = await run_in_threadpool(
-            lambda: client.chat.completions.create(
-                model=_get_model_name(),
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are an expert at explaining complex legal documents in simple, plain English."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-                temperature=0.3
-            )
+    ai_res = await run_in_threadpool(
+        invoke_ai_completion,
+        client,
+        [
+            {
+                "role": "system",
+                "content": "You are an expert at explaining complex legal documents in simple, plain English.",
+            },
+            {
+                "role": "user",
+                "content": prompt,
+            },
+        ],
+        temperature=0.3,
+    )
+    if ai_res.status != "success":
+        return JSONResponse(
+            status_code=map_error_to_http_status(ai_res.error_type),
+            content={
+                "status": "error",
+                "message": ai_res.error_message or "Unable to generate summary right now.",
+            },
         )
-        
-        summary = response.choices[0].message.content
-        return {
-            "status": "success",
-            "document_id": str(doc.id),
-            "summary": summary
-        }
-    except Exception as e:
-        return {"status": "error", "message": f"Error generating summary: {str(e)}"}
+    return {
+        "status": "success",
+        "document_id": str(doc.id),
+        "summary": ai_res.content,
+    }
 
 
 @app.post("/calculate-risk/")
@@ -860,6 +876,41 @@ def get_document_risk(
             "notes": report.notes,
             "created_at": report.created_at.isoformat(),
         },
+    }
+
+
+@app.delete("/documents/{document_id}")
+def delete_document(
+    document_id: str,
+    current_user: User = Depends(require_authenticated_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete a document owned by the current user and its cascaded records."""
+    doc_uuid = _parse_uuid(document_id)
+    if doc_uuid is None:
+        return JSONResponse(
+            status_code=400,
+            content={"status": "error", "message": "Invalid document_id UUID format."},
+        )
+
+    try:
+        deleted = delete_document_by_id(db, document_id=doc_uuid, user_id=current_user.id)
+    except SQLAlchemyError:
+        return JSONResponse(
+            status_code=500,
+            content={"status": "error", "message": "Database error while deleting document."},
+        )
+
+    if not deleted:
+        return JSONResponse(
+            status_code=404,
+            content={"status": "error", "message": "Document not found."},
+        )
+
+    return {
+        "status": "success",
+        "deleted_document_id": str(doc_uuid),
+        "message": "Document deleted successfully.",
     }
 
 

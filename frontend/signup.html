@@ -3,101 +3,241 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AutoLease - Sign Up</title>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=20261219-hardening-1">
+    <title>Create Account – AutoLease</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/design-system.css?v=20261222-p42" />
+    <link rel="stylesheet" href="css/components.css?v=20261219-p3" />
+    <link rel="stylesheet" href="css/auth-pages.css?v=20261219-p3" />
 </head>
-<body class="auth-landing auth-page">
+<body class="auth-page-body">
 
-    <div class="hero__bg"></div>
-    <div class="hero__grid"></div>
+    <div class="ap-layout">
+        <!-- Left Brand Showcase Panel (Desktop) -->
+        <aside class="ap-brand-panel" aria-label="AutoLease overview">
+            <div class="ap-brand-panel__bg" aria-hidden="true"></div>
 
-    <header class="auth-page-topbar container">
-        <a class="auth-page-back" href="auth.html">← Back</a>
-    </header>
+            <a class="ap-brand-link" href="auth.html" aria-label="AutoLease home">
+                <img src="car_logo.png" alt="AutoLease logo" class="ap-brand-logo" />
+                <span>AutoLease</span>
+            </a>
 
-    <section class="auth-form-screen">
-        <div class="auth-form-container">
-            <img src="car_logo.png" alt="AutoLease logo" class="form-logo" />
-            <div class="auth-form-header">
-                <h1>Create Your Account</h1>
-                <p>Join AutoLease to securely analyze your leases</p>
+            <div class="ap-brand-panel__content">
+                <div>
+                    <h2 class="ap-brand-panel__title">Understand your car lease before you sign.</h2>
+                    <p class="ap-brand-panel__subtitle">
+                        Create your private AutoLease account to upload lease PDFs or photos, spot hidden fees, and get clear financial insights.
+                    </p>
+                </div>
+
+                <div class="ap-visual-card" aria-hidden="true">
+                    <svg viewBox="0 0 420 190" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="apCarStrokeSignup" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="#2563eb" />
+                                <stop offset="100%" stop-color="#06b6d4" />
+                            </linearGradient>
+                        </defs>
+                        <rect width="420" height="190" rx="10" fill="#0f172a" />
+                        <line x1="28" y1="142" x2="392" y2="142" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5" />
+                        <path
+                            d="M68 128 L82 98 Q90 84 114 80 L158 76 Q190 46 236 46 Q280 46 312 76 L342 84 Q356 88 358 106 L358 128 Z"
+                            fill="url(#apCarStrokeSignup)"
+                            fill-opacity="0.2"
+                            stroke="url(#apCarStrokeSignup)"
+                            stroke-width="2"
+                            stroke-linejoin="round"
+                        />
+                        <path
+                            d="M164 76 Q192 54 234 54 Q270 54 298 76 Z"
+                            fill="#0f172a"
+                            fill-opacity="0.7"
+                            stroke="#38bdf8"
+                            stroke-width="1.25"
+                            stroke-opacity="0.6"
+                        />
+                        <circle cx="130" cy="128" r="20" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+                        <circle cx="130" cy="128" r="8" fill="#1e293b" stroke="#93c5fd" stroke-width="1.25" />
+                        <circle cx="300" cy="128" r="20" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+                        <circle cx="300" cy="128" r="8" fill="#1e293b" stroke="#93c5fd" stroke-width="1.25" />
+                        <rect x="28" y="156" width="108" height="10" rx="5" fill="#1e293b" />
+                        <rect x="28" y="156" width="70" height="10" rx="5" fill="#2563eb" fill-opacity="0.8" />
+                        <rect x="156" y="156" width="108" height="10" rx="5" fill="#1e293b" />
+                        <rect x="156" y="156" width="84" height="10" rx="5" fill="#06b6d4" fill-opacity="0.75" />
+                        <rect x="284" y="156" width="108" height="10" rx="5" fill="#1e293b" />
+                        <rect x="284" y="156" width="54" height="10" rx="5" fill="#16a34a" fill-opacity="0.8" />
+                    </svg>
+                </div>
+
+                <ul class="ap-highlights">
+                    <li class="ap-highlight">
+                        <span class="ap-highlight__icon" aria-hidden="true">
+                            <svg class="al-icon al-icon--sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
+                        </span>
+                        <span>Extract 25 key financial and legal lease fields</span>
+                    </li>
+                    <li class="ap-highlight">
+                        <span class="ap-highlight__icon" aria-hidden="true">
+                            <svg class="al-icon al-icon--sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
+                        </span>
+                        <span>Transparent 0–100 risk breakdown &amp; NHTSA VIN check</span>
+                    </li>
+                    <li class="ap-highlight">
+                        <span class="ap-highlight__icon" aria-hidden="true">
+                            <svg class="al-icon al-icon--sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" /></svg>
+                        </span>
+                        <span>Your saved history stays private to your account</span>
+                    </li>
+                </ul>
             </div>
 
-            <form class="auth-form" onsubmit="handleSignup(event)" novalidate>
-                <label>Full name
-                    <input id="signupName" type="text" autocomplete="name" maxlength="120" placeholder="Alex Morgan" required />
-                </label>
-                <label>Email address
-                    <input id="signupEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required />
-                </label>
-                <label>Create password
-                    <div class="password-field">
-                        <input
-                            id="signupPassword"
-                            type="password"
-                            autocomplete="new-password"
-                            minlength="12"
-                            maxlength="128"
-                            placeholder="Minimum 12 characters"
-                            oninput="updatePasswordStrength()"
-                            required
-                        />
-                        <button
-                            class="peek-button"
-                            type="button"
-                            aria-label="Show password"
-                            aria-pressed="false"
-                            onclick="togglePasswordVisibility('signupPassword', this)"
-                        >
-                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                <path d="M12 5c-5.5 0-9.7 4.1-11 6.5 1.3 2.4 5.5 6.5 11 6.5s9.7-4.1 11-6.5C21.7 9.1 17.5 5 12 5zm0 10.5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
-                            </svg>
-                        </button>
-                    </div>
-                    <div class="password-strength" aria-live="polite">
-                        <div class="strength-bar"><div id="passwordStrengthFill" class="strength-fill"></div></div>
-                        <span id="passwordStrengthLabel" class="strength-label">Use 12+ chars with uppercase, lowercase, number, and symbol</span>
-                    </div>
-                </label>
-                <label>Confirm password
-                    <div class="password-field">
-                        <input
-                            id="signupConfirmPassword"
-                            type="password"
-                            autocomplete="new-password"
-                            minlength="12"
-                            maxlength="128"
-                            placeholder="Re-enter your password"
-                            required
-                        />
-                        <button
-                            class="peek-button"
-                            type="button"
-                            aria-label="Show confirm password"
-                            aria-pressed="false"
-                            onclick="togglePasswordVisibility('signupConfirmPassword', this)"
-                        >
-                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                <path d="M12 5c-5.5 0-9.7 4.1-11 6.5 1.3 2.4 5.5 6.5 11 6.5s9.7-4.1 11-6.5C21.7 9.1 17.5 5 12 5zm0 10.5a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
-                            </svg>
-                        </button>
-                    </div>
-                </label>
-                <label class="terms-checkbox-label">
-                    <input id="signupTerms" type="checkbox" required />
-                    <span>I accept the Terms of Service and Privacy Policy.</span>
-                </label>
-                <div id="signupError" class="form-error" role="alert" aria-live="polite"></div>
-                <button id="signupSubmitBtn" class="btn btn-primary auth-submit" type="submit">Create Account</button>
-            </form>
+            <div class="ap-brand-panel__footer">&copy; 2026 AutoLease. All rights reserved.</div>
+        </aside>
 
-            <div class="auth-form-footer">
-                <p>Already have an account? <a href="login.html">Log In</a></p>
+        <!-- Right Signup Form Panel -->
+        <main class="ap-form-panel">
+            <div class="ap-topbar">
+                <a class="ap-brand-link ap-brand-link--mobile" href="auth.html" aria-label="AutoLease home">
+                    <img src="car_logo.png" alt="AutoLease logo" class="ap-brand-logo" />
+                    <span>AutoLease</span>
+                </a>
+                <a class="ap-back-link" href="auth.html">
+                    <svg class="al-icon al-icon--sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <line x1="19" y1="12" x2="5" y2="12" />
+                        <polyline points="12 19 5 12 12 5" />
+                    </svg>
+                    Back to home
+                </a>
             </div>
-        </div>
-    </section>
 
-    <script src="script.js?v=20261219-hardening-1"></script>
+            <div class="ap-card-wrap">
+                <section class="ap-card" aria-labelledby="signupHeading">
+                    <div class="ap-card__header">
+                        <h1 id="signupHeading" class="ap-card__title">Create your account</h1>
+                        <p class="ap-card__subtitle">Start analyzing your car lease agreements with AutoLease.</p>
+                    </div>
+
+                    <form class="ap-form" onsubmit="handleSignup(event)" novalidate>
+                        <div class="ap-field">
+                            <label class="ap-label" for="signupName">Full name</label>
+                            <input
+                                id="signupName"
+                                class="ap-input"
+                                type="text"
+                                autocomplete="name"
+                                maxlength="120"
+                                placeholder="Alex Morgan"
+                                required
+                            />
+                        </div>
+
+                        <div class="ap-field">
+                            <label class="ap-label" for="signupEmail">Email address</label>
+                            <input
+                                id="signupEmail"
+                                class="ap-input"
+                                type="email"
+                                autocomplete="email"
+                                maxlength="254"
+                                placeholder="Enter your email address"
+                                required
+                            />
+                        </div>
+
+                        <div class="ap-field">
+                            <label class="ap-label" for="signupPassword">Password</label>
+                            <div class="ap-password-wrap">
+                                <input
+                                    id="signupPassword"
+                                    class="ap-input ap-input--password"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    minlength="12"
+                                    maxlength="128"
+                                    placeholder="Minimum 12 characters"
+                                    oninput="updatePasswordStrength()"
+                                    required
+                                />
+                                <button
+                                    class="ap-eye-btn"
+                                    type="button"
+                                    aria-label="Show password"
+                                    aria-pressed="false"
+                                    onclick="togglePasswordVisibility('signupPassword', this)"
+                                >
+                                    <svg class="al-icon al-icon--sm ap-icon-eye" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                        <circle cx="12" cy="12" r="3" />
+                                    </svg>
+                                    <svg class="al-icon al-icon--sm ap-icon-eye-off" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                                        <line x1="1" y1="1" x2="23" y2="23" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="ap-strength" aria-live="polite">
+                                <div class="ap-strength__track">
+                                    <div id="passwordStrengthFill" class="strength-fill"></div>
+                                </div>
+                                <span id="passwordStrengthLabel" class="ap-strength__label">
+                                    Use 12+ chars with uppercase, lowercase, number, and symbol
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="ap-field">
+                            <label class="ap-label" for="signupConfirmPassword">Confirm password</label>
+                            <div class="ap-password-wrap">
+                                <input
+                                    id="signupConfirmPassword"
+                                    class="ap-input ap-input--password"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    minlength="12"
+                                    maxlength="128"
+                                    placeholder="Re-enter your password"
+                                    required
+                                />
+                                <button
+                                    class="ap-eye-btn"
+                                    type="button"
+                                    aria-label="Show confirm password"
+                                    aria-pressed="false"
+                                    onclick="togglePasswordVisibility('signupConfirmPassword', this)"
+                                >
+                                    <svg class="al-icon al-icon--sm ap-icon-eye" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                        <circle cx="12" cy="12" r="3" />
+                                    </svg>
+                                    <svg class="al-icon al-icon--sm ap-icon-eye-off" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                                        <line x1="1" y1="1" x2="23" y2="23" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <label class="ap-terms">
+                            <input id="signupTerms" type="checkbox" required />
+                            <span>I agree to the Terms of Service and Privacy Policy.</span>
+                        </label>
+
+                        <div id="signupError" class="ap-error" role="alert" aria-live="polite"></div>
+
+                        <button id="signupSubmitBtn" class="al-btn al-btn--primary ap-submit" type="submit">Create Account</button>
+                    </form>
+
+                    <div class="ap-card__footer">
+                        <p>Already have an account? <a href="login.html">Log In</a></p>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js?v=20261219-p3"></script>
 </body>
 </html>

@@ -16,8 +16,6 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from openai import APITimeoutError, RateLimitError
-
 from models.lease_schema import (
     ALL_LEASE_FIELDS,
     FIELD_ALIASES,
@@ -26,12 +24,21 @@ from models.lease_schema import (
     LeaseExtractionResult,
     LeaseExtractionSchema,
 )
+from services.ai_provider import invoke_ai_completion
+from services.openrouter_client import (
+    DEFAULT_FREE_FALLBACK_MODELS,
+    DEFAULT_OPENROUTER_MODEL,
+    DEFAULT_TIMEOUT_SECONDS,
+    get_free_fallback_models as _get_free_fallback_models,
+    get_primary_model as _get_model_name,
+)
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 DEFAULT_MAX_RETRIES = 2
-DEFAULT_TIMEOUT_SECONDS = 45.0
+MAX_EXTRACTION_INPUT_CHARS = 120_000
+
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 _MISSING_SENTINELS = {"", "null", "none", "n/a", "na", "unknown", "not specified", "not found", "-"}
 _AMBIGUOUS_HINTS = re.compile(
@@ -42,8 +49,21 @@ _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9.])(-?\d{1,3}(?:,\d{3})+|-?\d+)(?:\.(\d+
 _CODE_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)\s*```", re.IGNORECASE)
 
 
-def _get_model_name() -> str:
-    return os.getenv("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip() or DEFAULT_OPENROUTER_MODEL
+def _sanitize_document_text(text: str) -> Tuple[str, Optional[str]]:
+    """
+    Remove NUL/control characters and invalid UTF-8 surrogates, and bound length
+    so oversized OCR/PDF text never triggers an HTTP 400 context overflow.
+    """
+    cleaned = text.encode("utf-8", errors="ignore").decode("utf-8", errors="ignore")
+    cleaned = _CONTROL_CHARS_RE.sub(" ", cleaned).strip()
+    warning: Optional[str] = None
+    if len(cleaned) > MAX_EXTRACTION_INPUT_CHARS:
+        cleaned = cleaned[:MAX_EXTRACTION_INPUT_CHARS]
+        warning = (
+            f"Document text exceeded {MAX_EXTRACTION_INPUT_CHARS:,} characters and was truncated "
+            "to fit model context limits."
+        )
+    return cleaned, warning
 
 
 def _get_max_retries() -> int:
@@ -424,6 +444,7 @@ def extract_lease_data(
     model: Optional[str] = None,
     max_retries: Optional[int] = None,
     timeout_seconds: Optional[float] = None,
+    gemini_client: Optional[Any] = None,
 ) -> LeaseExtractionResult:
     """
     Call OpenRouter (via provided OpenAI SDK client) to extract, parse, normalize,
@@ -442,58 +463,75 @@ def extract_lease_data(
     timeout = timeout_seconds if timeout_seconds is not None else _get_timeout_seconds()
     max_attempts = retries + 1
 
-    prompt = build_extraction_prompt(document_text, source_label=source_label)
+    sanitized_text, truncation_warning = _sanitize_document_text(document_text)
+    if not sanitized_text:
+        return LeaseExtractionResult(
+            status="error",
+            attempts=0,
+            error_type="empty_document",
+            error_message="Unable to extract readable lease information. Please upload a clearer document.",
+        )
+
+    prompt = build_extraction_prompt(sanitized_text, source_label=source_label)
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are a legal document extraction assistant. "
+                "Return ONLY a single valid JSON object with no surrounding text."
+            ),
+        },
+        {"role": "user", "content": prompt},
+    ]
     last_raw_output: Optional[str] = None
     warnings: List[str] = []
+    if truncation_warning:
+        warnings.append(truncation_warning)
+
+    active_model = selected_model
+    allow_fallback = model is None
+    active_provider = None
 
     for attempt in range(1, max_attempts + 1):
-        try:
-            response = client.chat.completions.create(
-                model=selected_model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a legal document extraction assistant. "
-                            "Return ONLY a single valid JSON object with no surrounding text."
-                        ),
-                    },
-                    {"role": "user", "content": prompt},
-                ],
+        if active_provider == "openrouter":
+            ai_res = invoke_ai_completion(
+                client,
+                messages,
                 temperature=0,
                 timeout=timeout,
+                openrouter_model=active_model if not allow_fallback else None,
+                openrouter_allow_fallback=allow_fallback,
+                provider_override="openrouter",
             )
-            raw_output = response.choices[0].message.content or ""
-            last_raw_output = raw_output
+        else:
+            ai_res = invoke_ai_completion(
+                client,
+                messages,
+                temperature=0,
+                timeout=timeout,
+                openrouter_model=active_model if not allow_fallback else None,
+                openrouter_allow_fallback=allow_fallback,
+                gemini_client=gemini_client,
+            )
 
-        except (APITimeoutError, TimeoutError):
-            logger.warning("OpenRouter extraction request timed out (attempt %d/%d).", attempt, max_attempts)
+        if ai_res.status != "success":
             return LeaseExtractionResult(
                 status="error",
                 attempts=attempt,
-                error_type="timeout",
-                error_message="The AI extraction request timed out. Please try again.",
+                warnings=warnings,
+                error_type=ai_res.error_type or "api_error",
+                error_message=ai_res.error_message or "AI service is temporarily unavailable. Please try again shortly.",
             )
 
-        except RateLimitError:
-            logger.warning("OpenRouter rate limit hit (attempt %d/%d).", attempt, max_attempts)
-            return LeaseExtractionResult(
-                status="error",
-                attempts=attempt,
-                error_type="rate_limit",
-                error_message="AI service rate limit exceeded. Please wait and try again.",
-            )
+        if ai_res.used_fallback and ai_res.warning and ai_res.warning not in warnings:
+            warnings.append(ai_res.warning)
+        if ai_res.provider_used == "openrouter" and ai_res.model_used:
+            active_provider = "openrouter"
+            active_model = ai_res.model_used
+            allow_fallback = False
 
-        except Exception as exc:
-            # Handle generic HTTP 429/timeout messages without leaking secrets
-            exc_name = type(exc).__name__
-            logger.warning("OpenRouter extraction error: %s", exc_name)
-            return LeaseExtractionResult(
-                status="error",
-                attempts=attempt,
-                error_type="api_error",
-                error_message=f"Error extracting lease data: {exc_name}",
-            )
+        raw_output = ai_res.content or ""
+        last_raw_output = raw_output
 
         try:
             parsed = parse_llm_json(raw_output)

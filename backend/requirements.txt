@@ -5,6 +5,7 @@ python-dotenv==1.2.1
 python-multipart==0.0.22
 pydantic==2.12.5
 openai==2.21.0
+google-genai==1.63.0
 
 # Authentication & Password Hashing (Stage 3, Task 6)
 argon2-cffi==25.1.0
@@ -17,7 +18,8 @@ psycopg[binary]==3.3.10
 # Document extraction & OCR
 pymupdf==2.3
 pypdf==6.7.0
-easyocr==1.7.2
+rapidocr==3.10.1
+onnxruntime==1.30.0
 opencv-python-headless==4.13.0.92
 pillow==12.1.1
 numpy==2.4.2
